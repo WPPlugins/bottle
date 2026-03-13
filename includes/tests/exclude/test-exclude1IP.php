@@ -1,0 +1,43 @@
+<?php
+defined( 'ABSPATH' ) or die( 'Error' );
+
+class BottleTestExcludeIP extends BottleTestExcludeBase {
+    public function get_code() : string {
+        return 'IP';
+    }
+
+    public function is_enabled() : bool {
+        return true;
+    }
+
+    public function should_run() : bool {
+        
+        if ( $this->pipeline->exclude_matching_enabled and $this->pipeline->exclude_ips_list ) {
+            return parent::should_run();
+        } else {
+            $this->result->result = BOTTLE_RESULT_NOTRUN;
+            $this->result->run_status = BOTTLE_RUN_DISABLED;
+            return false;
+        }
+    }
+
+    public function run() : BottleTestResult {
+
+		if ( $this->should_run() ) {
+			preg_match('/(' . $this->pipeline->exclude_ips_list . ')/', $this->pipeline->ip, $matches, PREG_OFFSET_CAPTURE);
+			if ( $matches ) {
+				BottleUtils::debug_log( '=========== skipping bottle (exclude IP) ===========> ' . $this->pipeline->ip );
+                $this->result->result = BOTTLE_RESULT_EXCLUDE;
+                $this->result->run_status = BOTTLE_RUN_COMPLETE;
+                $this->pipeline->skip_the_rest = true;
+				
+			} else {
+                $this->result->result = BOTTLE_RESULT_OK;
+                $this->result->run_status = BOTTLE_RUN_COMPLETE;
+            }
+        }
+        
+        return $this->result;
+    }
+
+}

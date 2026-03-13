@@ -1,0 +1,263 @@
+<?php
+defined( 'ABSPATH' ) or die( 'Error' );
+
+// https://dev.to/ratmd/simple-proof-of-work-in-javascript-3kgm
+class BottlePow {
+    
+    private $cookie;
+    private $prefix = '_bottle';
+    private $pipeline;
+
+    public function __construct( &$pipeline ) {
+
+        $this->cookie = (isset($_COOKIE[$this->get_pow_key()])) ? sanitize_text_field(wp_unslash($_COOKIE[$this->get_pow_key()])) : false;
+        $this->pipeline = &$pipeline;
+    }
+
+    private function get_pow_key() {
+        $key = "{$this->prefix}_pow";
+        return $key;
+    }
+
+    public function has_pow_cookie_to_check() {
+        if ( $this->cookie ) {
+            return true;
+        }
+        return false;
+    }
+
+    public function try_to_reset_pow_data() {
+        $time = $this->pipeline->session->get_session_var("{$this->prefix}_pow_time");
+        $data = $this->pipeline->session->get_session_var("{$this->prefix}_pow_data");
+        
+        if ( ! $data ) {
+            $data = $this->set_pow_data();
+            BottleUtils::debug_log('created puzzle ' . $data);
+        } elseif ( $time and $time + BOTTLE_POW_DATA_TIMEOUT < time() ) {
+            $data = $this->set_pow_data();
+            BottleUtils::debug_log('reset puzzle ' . $data);
+        }
+        return $data;
+    }
+
+    private function verify_pow_from_session() {
+        // short-circuit to avoid running the hash again
+        if ( $this->pipeline->session->get_session_var("{$this->prefix}_pow_verified") ) {
+
+            $time = $this->pipeline->session->get_session_var("{$this->prefix}_pow_verified");
+            if ( $time and $time + BOTTLE_POW_SESSION_TIMEOUT < time() ) {
+                // time to reset
+                $this->pipeline->session->unset_session_var("{$this->prefix}_pow_verified");
+                BottleUtils::debug_log('pow verification expired');
+            } else {
+                BottleUtils::debug_log('pow verification still good');
+                return true;
+            }
+        }
+    }
+
+    public function verify_pow( $id, $ip, $difficulty = 5 ) {
+
+        // short circuit if session still contains proof of a verification
+        if ( $this->verify_pow_from_session() ) {
+            $this->pipeline->record_pow( 'Verified', false ); // throttle:false
+            return true;
+        }
+
+        if ( $this->cookie ) {
+
+            // NOTE: changed the overall approach here due to varnish issues
+            // expire the cookie because it's no longer needed
+            /////setcookie($this->get_pow_key(), '', -1, '/');
+
+            $arr = explode('|', $this->cookie);
+            if (sizeof($arr) < 2) {
+                return false;
+            }
+            list($hash, $nonce, $elapsed) = $arr;
+            $data = $this->pipeline->session->get_session_var("{$this->prefix}_pow_data");
+
+            if ( $data and $nonce and $hash ) {
+                $str = $data . $nonce;
+                $test = hash('SHA512', $str);
+
+                // make sure the hash matches the desired difficulty
+                $difficult = substr($test,0,$difficulty);
+                BottleUtils::debug_log('checking... ' . $difficult);
+                foreach (str_split($difficult) as $char) {
+                    if ( $char != '0' ) {
+                        BottleUtils::debug_log('* old puzzle or invalid *');
+                        $this->pipeline->record_pow( 'Failed', true ); // throttle:true
+                        return false;
+                    }
+                }
+
+                // make sure the client-computed hash matches ours
+                if ( $test == $hash ) {
+                    $this->pipeline->session->set_session_var("{$this->prefix}_pow_verified", time());
+                    $this->pipeline->record_pow( 'Solved', false ); // throttle:false
+                    BottleUtils::debug_log('pow verified for ip: ' . $ip . ' elapsed: ' . $elapsed . ' ms');
+                    // all other logging occurs in the pipeline
+                    BottleUtils::log( $ip, BOTTLE_REASON_POW_SOLVED, $this->pipeline->req_path );
+                    return true;
+                } else {
+                    BottleUtils::debug_log('not verified successfully: ' . $test . ' ' . $hash);
+                    $this->pipeline->record_pow( 'Failed', true ); // throttle:true
+                }
+            }
+        }
+
+        return false;
+
+    }
+
+    public function set_pow_data() {
+        $data = BottleUtils::get_random_string( BOTTLE_POW_DATA_LENGTH );
+        $this->pipeline->session->set_session_var("{$this->prefix}_pow_data", $data);
+        $this->pipeline->session->set_session_var("{$this->prefix}_pow_time", time());
+        return $data;
+    }
+
+    public function write_page( $id, $url, $auto = true ) {
+
+        nocache_headers();
+
+        $data = $this->pipeline->session->get_session_var("{$this->prefix}_pow_data");
+
+        ?>
+<!DOCTYPE html>
+    <style>
+        .lds-grid{color:#276d27}.lds-grid,.lds-grid div{box-sizing:border-box}.lds-grid{display:inline-block;position:relative;width:80px;height:80px}.lds-grid div{position:absolute;width:16px;height:16px;border-radius:50%;background:currentColor;animation:lds-grid 1.2s linear infinite}.lds-grid div:nth-child(1){top:8px;left:8px;animation-delay:0s}.lds-grid div:nth-child(2){top:8px;left:32px;animation-delay:-0.4s}.lds-grid div:nth-child(3){top:8px;left:56px;animation-delay:-0.8s}.lds-grid div:nth-child(4){top:32px;left:8px;animation-delay:-0.4s}.lds-grid div:nth-child(5){top:32px;left:32px;animation-delay:-0.8s}.lds-grid div:nth-child(6){top:32px;left:56px;animation-delay:-1.2s}.lds-grid div:nth-child(7){top:56px;left:8px;animation-delay:-0.8s}.lds-grid div:nth-child(8){top:56px;left:32px;animation-delay:-1.2s}.lds-grid div:nth-child(9){top:56px;left:56px;animation-delay:-1.6s}@keyframes lds-grid{0%,100%{opacity:1}50%{opacity:.5}}
+    </style>
+    <div style="display: flex; align-items: center; justify-content: center; height: 100vh;">
+        <div style="width: 100vh; margin: 0 auto; text-align: center;">
+            <pre style="color: #276d27;">
+██████╗  ██████╗ ████████╗████████╗██╗     ███████╗
+██╔══██╗██╔═══██╗╚══██╔══╝╚══██╔══╝██║     ██╔════╝
+██████╔╝██║   ██║   ██║      ██║   ██║     █████╗  
+██╔══██╗██║   ██║   ██║      ██║   ██║     ██╔══╝  
+██████╔╝╚██████╔╝   ██║      ██║   ███████╗███████╗
+╚═════╝  ╚═════╝    ╚═╝      ╚═╝   ╚══════╝╚══════╝
+            </pre>
+
+            <?php if ( ! $auto) { ?>
+            <button type="button" data-process>Access Website</button><br /><br />
+            <?php } ?>
+
+            <div style="font-family: sans-serif;">
+                Status: <span data-status>Pending</span>
+            </div>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+
+    function setCookie(name,value,minutes) {
+        var expires = "";
+        if (minutes) {
+            var date = new Date();
+            date.setTime(date.getTime() + (minutes*60*1000));
+            expires = "; expires=" + date.toUTCString();
+        }
+        document.cookie = name + "=" + (value || "")  + expires + "; path=/";
+    }
+
+    function getCookie(name) {
+        const value = `; ${document.cookie}`;
+        const parts = value.split(`; ${name}=`);
+        if (parts.length === 2) return parts.pop().split(';').shift();
+    }
+
+    function processTask() {
+        return function () {
+            function sha512(text) {
+                return new Promise((resolve, reject) => {
+                    let buffer = (new TextEncoder).encode(text);
+                    crypto.subtle.digest('SHA-512', buffer.buffer).then(result => {
+                        resolve(Array.from(new Uint8Array(result)).map(
+                            c => c.toString(16).padStart(2, '0')
+                        ).join(''));
+                    }, reject);
+                });
+            }
+
+            addEventListener('message', async (event) => {
+                let data = event.data.data;
+                let difficulty = event.data.difficulty;
+                let hash;
+                let nonce = 0;
+                do {
+                    hash = await sha512(data + nonce++);
+                } while(hash.substr(0, difficulty) !== Array(difficulty + 1).join('0'));
+                nonce--;
+                postMessage({ 
+                    hash,
+                    data,
+                    difficulty,
+                    nonce
+                });
+            });
+        }.toString();
+    }
+
+    function process(data, difficulty = 5) {
+        return new Promise((resolve, reject) => {
+            let webWorkerURL = URL.createObjectURL(new Blob([
+                '(', processTask(), ')()'
+            ], { type: 'application/javascript' }));
+
+            // Create WebWorker
+            let worker = new Worker(webWorkerURL);
+
+            worker.onmessage = (event) => {
+                worker.terminate();
+                resolve(event.data);
+            };
+
+            worker.onerror = (event) => {
+                worker.terminate();
+                reject();
+            };
+
+            // Execute WebWorker Task
+            worker.postMessage({
+                data,
+                difficulty
+            });
+
+            // Destroy URL Object
+            URL.revokeObjectURL(webWorkerURL);
+        });
+    }
+
+    const status = document.querySelector('[data-status]');
+    if ( getCookie('<?php echo esc_html($this->get_pow_key()) ?>') ) {
+        setCookie('<?php echo esc_html($this->get_pow_key()) ?>', false, -1);
+    }
+    <?php if ( $auto) { ?>
+    document.addEventListener("DOMContentLoaded", function() {
+    <?php } else { ?>
+    
+    document.querySelector('[data-process]').addEventListener('click', () => {
+    <?php } ?>
+        status.innerHTML = 'Confirming your humanity...<br /><br />';
+        status.innerHTML += '<div class="lds-grid"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>';
+        
+        let timeStart = Date.now();
+        let hash = process('<?php echo esc_html($data) ?>', 5).then(
+            response => {
+                setCookie('<?php echo esc_html($this->get_pow_key()) ?>',`${response.hash}|${response.nonce}|${Date.now()-timeStart}`,5);
+                //status.innerHTML = `Done in ${Date.now()-timeStart}ms<br />Result: ${response.hash}<br />Nonce: ${response.nonce}<br />`;
+                status.innerHTML = `Done! <a href="<?php echo esc_html($url) ?>">Continue</a>`;
+                <?php if ( $auto) { ?>
+                location.href = `<?php echo esc_html($url) ?>`;
+                <?php } ?>
+            }, 
+            err => status.innerText = 'An error occured'
+        );
+    });
+    </script>
+</html>
+        <?php
+    }
+}
