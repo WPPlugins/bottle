@@ -52,6 +52,8 @@ class BottleTestSessionPerIP extends BottleTestSessionBase {
                     $this->pipeline->skip_the_rest = true;
 
                     $this->result->uri = $this->pipeline->req_path;
+                    
+                    // todo internationalize
                     $this->result->message = "{$session_count} sessions counted for IP {$this->pipeline->ip}";
                 } else {
                     // tracking

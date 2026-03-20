@@ -1,24 +1,12 @@
 <?php
 
 /**
- * The plugin bootstrap file
- *
- * This file is read by WordPress to generate the plugin information in the plugin
- * admin area. This file also includes all of the dependencies used by the plugin,
- * registers the activation and deactivation functions, and defines a function
- * that starts the plugin.
- *
- * @link              https://www.tecture.com
- * @since             0.1
- * @package           Bottle
- *
- * @wordpress-plugin
  * Plugin Name:       Bottle
  * Plugin URI:        https://www.tecture.com
  * Description:       A simple bot throttling plugin
- * Version:           0.2.2
+ * Version:           0.2.3
  * Author:            benrowland
- * Author URI:        
+ * Author URI:        https://www.tecture.com
  * License:           GPLv3 or later
  * License URI:       https://www.gnu.org/licenses/gpl-3.0.html
  * Text Domain:       bottle
@@ -31,7 +19,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die;
 }
 
-define('BOTTLE_VERSION', '0.2.2');
+define('BOTTLE_VERSION', '0.2.3');
+define('BOTTLE_PLUGIN_FILE', __FILE__);
+define('BOTTLE_PLUGIN_ABSPATH', dirname( BOTTLE_PLUGIN_FILE ));
+define('BOTTLE_PLUGIN_BASE', plugin_basename( BOTTLE_PLUGIN_FILE ));
 
 require_once plugin_dir_path( __FILE__ ) . 'includes/bottle-utils.php'; // also included via mu-plugin
 require plugin_dir_path( __FILE__ ) . 'admin/class-settings.php';
@@ -45,28 +36,35 @@ if ( is_admin() ) {
 
 class Bottle {
     public function __construct() {
-        register_activation_hook( __FILE__, [$this, 'activate'] );
-        register_deactivation_hook( __FILE__, [$this, 'deactivate'] );
-		add_action( 'plugins_loaded', [$this, 'update_runner']);
+
+        register_activation_hook( __FILE__, 		[ $this, 'activate'] );
+        register_deactivation_hook( __FILE__, 		[ $this, 'deactivate'] );
+		add_action( 'plugins_loaded', 				[ $this, 'update_runner'] );
+
+		add_filter( 'plugin_action_links', 			[ $this, 'plugin_action_links'], 10, 2 );
+		add_filter( 'plugin_row_meta', 				[ $this, 'plugin_row_meta'], 10, 2 );
 
         $cron = new BottleCron();
-        register_activation_hook( __FILE__, [ $cron, 'cron_activation' ]);
-        register_deactivation_hook( __FILE__, [ $cron, 'cron_deactivation' ]);
+        register_activation_hook( __FILE__, 		[ $cron, 'cron_activation' ] );
+        register_deactivation_hook( __FILE__, 		[ $cron, 'cron_deactivation' ] );
+
     }
 
     public function activate() {
 
         BottleUtils::debug_log('activate bottle plugin - start');
-
-		if ( ! class_exists( 'WP_Filesystem_Direct' ) ) {
-			require_once( ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php' );	
-			require_once( ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php' );
-		}
         
 		$this->update_settings_file();
 
 		/* possible alternative to trigger_error: https://stackoverflow.com/questions/38233751/show-message-after-activating-wordpress-plugin#38319760 */
 
+		if ( ! BottleUtils::test_filesystem_direct() ) {
+			trigger_error(
+				'Cannot instantiate WP_Filesystem_Direct',
+				E_USER_ERROR
+			);
+		}
+		
 		if( ! file_exists(WPMU_PLUGIN_DIR)) {
 			$fs = new WP_Filesystem_Direct( null );
 			if( ! $fs->mkdir(WPMU_PLUGIN_DIR)) {
@@ -132,6 +130,27 @@ class Bottle {
 					update_option( 'bottle_plugin_version', $installed_plugin_version );
 				}
 		}
+	}
+
+	public function plugin_action_links ( $plugin_links, $plugin_file ) {
+		if ( $plugin_file == BOTTLE_PLUGIN_BASE ) {
+			$settings_link = "<a href='options-general.php?page=bottle-settings'>" . esc_html__('Settings', 'bottle') . "</a>";
+			array_unshift( $plugin_links, $settings_link );
+		}
+		return $plugin_links;
+
+	}
+
+	public function plugin_row_meta ( $plugin_meta, $plugin_file ) {
+		if ( $plugin_file == BOTTLE_PLUGIN_BASE ) {
+			$support_link = "<a href='https://wordpress.org/support/plugin/bottle/' target='_blank'>" . esc_html__('Support', 'bottle') . "</a>";
+			$review_link = "<a href='https://wordpress.org/support/plugin/bottle/reviews/#new-post' target='_blank'>" . esc_html__('Write a review', 'bottle') . "</a>";
+			$plugin_meta = array_merge( $plugin_meta, [
+				'support' => $support_link,
+				'review' => $review_link,
+			]);
+		}
+		return $plugin_meta;
 	}
 
 	/**

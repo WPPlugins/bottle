@@ -141,11 +141,11 @@ class BottlePow {
             </pre>
 
             <?php if ( ! $auto) { ?>
-            <button type="button" data-process>Access Website</button><br /><br />
+            <button type="button" data-process><?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_ACCESS', 'Access Website') ) ?></button><br /><br />
             <?php } ?>
 
             <div style="font-family: sans-serif;">
-                Status: <span data-status>Pending</span>
+                <?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_STATUS', 'Status') ) ?>: <span data-status><?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_PENDING', 'Pending') ) ?></span>
             </div>
         </div>
     </div>
@@ -240,7 +240,7 @@ class BottlePow {
     
     document.querySelector('[data-process]').addEventListener('click', () => {
     <?php } ?>
-        status.innerHTML = 'Confirming your humanity...<br /><br />';
+        status.innerHTML = `<?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_CONFIRM', 'Confirming your humanity...') ) ?><br /><br />`;
         status.innerHTML += '<div class="lds-grid"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>';
         
         let timeStart = Date.now();
@@ -248,12 +248,12 @@ class BottlePow {
             response => {
                 setCookie('<?php echo esc_html($this->get_pow_key()) ?>',`${response.hash}|${response.nonce}|${Date.now()-timeStart}`,5);
                 //status.innerHTML = `Done in ${Date.now()-timeStart}ms<br />Result: ${response.hash}<br />Nonce: ${response.nonce}<br />`;
-                status.innerHTML = `Done! <a href="<?php echo esc_html($url) ?>">Continue</a>`;
+                status.innerHTML = `<?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_DONE', 'Done!') ) ?> <a href="<?php echo esc_html($url) ?>"><?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_CONTINUE', 'Continue') ) ?></a>`;
                 <?php if ( $auto) { ?>
                 location.href = `<?php echo esc_html($url) ?>`;
                 <?php } ?>
             }, 
-            err => status.innerText = 'An error occured'
+            err => status.innerText = `<?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_ERROR', 'An error occurred') ) ?>`
         );
     });
     </script>

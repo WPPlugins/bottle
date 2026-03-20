@@ -130,67 +130,54 @@ class BottlePipeline {
 	public $pipeline_request_results;
 
 	/**
-	 * Safely get the value of a constant and prevent errors if the constant has not yet been defined.
-	 * This keeps logs clean when performing an upgrade and establishing new settings.
-	 */
-	private function safe_const($name) {
-		if ( ! defined($name) ) {
-			BottleUtils::debug_log( 'undefined const ' . $name );
-			return false;
-		} else {
-			return constant($name);
-		}
-	}
-
-	/**
 	 * Initialize the settings for bottle
 	 */
 	private function init_consts() {
 		// throttle when 404s for a given IP exceed a specified threshold within a measurement window (for a specified uri)
-		$this->notfound_enabled = 					$this->safe_const('BOTTLE_NOTFOUND_ENABLED');
-		$this->notfound_measurement_window =    	$this->safe_const('BOTTLE_NOTFOUND_MEASUREMENT_TIME_SECONDS'); //MINUTE_IN_SECONDS;
-		$this->notfound_per_ip = 					$this->safe_const('BOTTLE_NOTFOUND_REQUESTS_PER_IP_COUNT'); //10;
-		$this->notfound_uri_list =              	$this->safe_const('BOTTLE_NOTFOUND_URI_LIST'); //'.gif|.jpg|.png|.css|.php';
+		$this->notfound_enabled = 					BottleUtils::safe_const('BOTTLE_NOTFOUND_ENABLED');
+		$this->notfound_measurement_window =    	BottleUtils::safe_const('BOTTLE_NOTFOUND_MEASUREMENT_TIME_SECONDS'); //MINUTE_IN_SECONDS;
+		$this->notfound_per_ip = 					BottleUtils::safe_const('BOTTLE_NOTFOUND_REQUESTS_PER_IP_COUNT'); //10;
+		$this->notfound_uri_list =              	BottleUtils::safe_const('BOTTLE_NOTFOUND_URI_LIST'); //'.gif|.jpg|.png|.css|.php';
 
-		$this->rate_per_ip_enabled =				$this->safe_const('BOTTLE_RATE_PER_IP_ENABLED');
-		$this->rate_per_ip_measurement_window = 	$this->safe_const('BOTTLE_RATE_PER_IP_MEASUREMENT_TIME_SECONDS');
-		$this->rate_per_ip_throttle_request_limit = $this->safe_const('BOTTLE_RATE_PER_IP_REQUESTS_COUNT');
+		$this->rate_per_ip_enabled =				BottleUtils::safe_const('BOTTLE_RATE_PER_IP_ENABLED');
+		$this->rate_per_ip_measurement_window = 	BottleUtils::safe_const('BOTTLE_RATE_PER_IP_MEASUREMENT_TIME_SECONDS');
+		$this->rate_per_ip_throttle_request_limit = BottleUtils::safe_const('BOTTLE_RATE_PER_IP_REQUESTS_COUNT');
 
 		// throttle limit window for the overall throttle
-		$this->overall_enabled =					$this->safe_const('BOTTLE_OVERALL_MATCHING_ENABLED');
-		$this->overall_measurement_window = 		$this->safe_const('BOTTLE_OVERALL_MATCHING_MEASUREMENT_TIME_SECONDS'); //MINUTE_IN_SECONDS * 2;
-		$this->overall_throttle_request_limit = 	$this->safe_const('BOTTLE_OVERALL_MATCHING_REQUESTS_COUNT'); //50;
-		$this->overall_uri_list =                 	$this->safe_const('BOTTLE_OVERALL_MATCHING_URLS');
+		$this->overall_enabled =					BottleUtils::safe_const('BOTTLE_OVERALL_MATCHING_ENABLED');
+		$this->overall_measurement_window = 		BottleUtils::safe_const('BOTTLE_OVERALL_MATCHING_MEASUREMENT_TIME_SECONDS'); //MINUTE_IN_SECONDS * 2;
+		$this->overall_throttle_request_limit = 	BottleUtils::safe_const('BOTTLE_OVERALL_MATCHING_REQUESTS_COUNT'); //50;
+		$this->overall_uri_list =                 	BottleUtils::safe_const('BOTTLE_OVERALL_MATCHING_URLS');
 		
 		// throttle when number of requests exceeds session per IP count within a specified timeframe
-		$this->session_per_ip_enabled = 			$this->safe_const('BOTTLE_SESSION_PER_IP_ENABLED');
-		$this->session_measurement_window =			$this->safe_const('BOTTLE_SESSION_PER_IP_MEASUREMENT_TIME_SECONDS'); //MINUTE_IN_SECONDS * 3; // 2 minutes
-		$this->sessions_per_ip =					$this->safe_const('BOTTLE_SESSION_PER_IP_COUNT'); //5;
+		$this->session_per_ip_enabled = 			BottleUtils::safe_const('BOTTLE_SESSION_PER_IP_ENABLED');
+		$this->session_measurement_window =			BottleUtils::safe_const('BOTTLE_SESSION_PER_IP_MEASUREMENT_TIME_SECONDS'); //MINUTE_IN_SECONDS * 3; // 2 minutes
+		$this->sessions_per_ip =					BottleUtils::safe_const('BOTTLE_SESSION_PER_IP_COUNT'); //5;
 
 		// throttle when request rate for a given session exceeds specified thresholds (for logged out and logged in users)
-		$this->excess_rate_enabled = 				$this->safe_const('BOTTLE_RATE_PER_SESSION_ENABLED');
-		$this->excess_measurement_window = 			$this->safe_const('BOTTLE_RATE_PER_SESSION_MEASUREMENT_TIME_SECONDS'); //MINUTE_IN_SECONDS * 5; // 10 minutes
-		$this->excess_rate_public = 				$this->safe_const('BOTTLE_RATE_PER_SESSION_PUBLIC'); //0.125;
-		$this->excess_rate_user = 					$this->safe_const('BOTTLE_RATE_PER_SESSION_USER'); //1.5;
+		$this->excess_rate_enabled = 				BottleUtils::safe_const('BOTTLE_RATE_PER_SESSION_ENABLED');
+		$this->excess_measurement_window = 			BottleUtils::safe_const('BOTTLE_RATE_PER_SESSION_MEASUREMENT_TIME_SECONDS'); //MINUTE_IN_SECONDS * 5; // 10 minutes
+		$this->excess_rate_public = 				BottleUtils::safe_const('BOTTLE_RATE_PER_SESSION_PUBLIC'); //0.125;
+		$this->excess_rate_user = 					BottleUtils::safe_const('BOTTLE_RATE_PER_SESSION_USER'); //1.5;
 
 		// proof-of-work "human" bypass
-		$this->pow_enabled = 						$this->safe_const('BOTTLE_POW_ENABLED');
-		$this->pow_session_timeout =				$this->safe_const('BOTTLE_POW_SESSION_TIMEOUT');
-		$this->pow_data_timeout =					$this->safe_const('BOTTLE_POW_DATA_TIMEOUT');
-		$this->pow_data_length = 					$this->safe_const('BOTTLE_POW_DATA_LENGTH');
-		$this->pow_difficulty = 					$this->safe_const('BOTTLE_POW_DIFFICULTY'); // hardcoded; not a setting
+		$this->pow_enabled = 						BottleUtils::safe_const('BOTTLE_POW_ENABLED');
+		$this->pow_session_timeout =				BottleUtils::safe_const('BOTTLE_POW_SESSION_TIMEOUT');
+		$this->pow_data_timeout =					BottleUtils::safe_const('BOTTLE_POW_DATA_TIMEOUT');
+		$this->pow_data_length = 					BottleUtils::safe_const('BOTTLE_POW_DATA_LENGTH');
+		$this->pow_difficulty = 					BottleUtils::safe_const('BOTTLE_POW_DIFFICULTY'); // hardcoded; not a setting
 
 		// Exclude
-		$this->exclude_matching_enabled = 			$this->safe_const('BOTTLE_EXCLUDE_MATCHING_ENABLED');
-		$this->exclude_uri_list = 					$this->safe_const('BOTTLE_EXCLUDE_MATCHING_URLS'); // begins with
-		$this->exclude_uri_list_contains =			$this->safe_const('BOTTLE_EXCLUDE_MATCHING_URLS_CONTAINS');
-		$this->exclude_ips_list = 					$this->safe_const('BOTTLE_EXCLUDE_MATCHING_IPS');
+		$this->exclude_matching_enabled = 			BottleUtils::safe_const('BOTTLE_EXCLUDE_MATCHING_ENABLED');
+		$this->exclude_uri_list = 					BottleUtils::safe_const('BOTTLE_EXCLUDE_MATCHING_URLS'); // begins with
+		$this->exclude_uri_list_contains =			BottleUtils::safe_const('BOTTLE_EXCLUDE_MATCHING_URLS_CONTAINS');
+		$this->exclude_ips_list = 					BottleUtils::safe_const('BOTTLE_EXCLUDE_MATCHING_IPS');
 
 		// Logging
-		$this->logging_enabled = 					$this->safe_const('BOTTLE_LOGGING_ENABLED');
-		$this->logging_requests_enabled = 			$this->safe_const('BOTTLE_LOGGING_REQUESTS_ENABLED');
-		$this->logging_path = 						$this->safe_const('BOTTLE_LOGGING_PATH');
-		$this->logging_keep_days = 					$this->safe_const('BOTTLE_LOGGING_KEEP_DAYS');
+		$this->logging_enabled = 					BottleUtils::safe_const('BOTTLE_LOGGING_ENABLED');
+		$this->logging_requests_enabled = 			BottleUtils::safe_const('BOTTLE_LOGGING_REQUESTS_ENABLED');
+		$this->logging_path = 						BottleUtils::safe_const('BOTTLE_LOGGING_PATH');
+		$this->logging_keep_days = 					BottleUtils::safe_const('BOTTLE_LOGGING_KEEP_DAYS');
 	}
 
 	public function __construct() {
@@ -233,21 +220,25 @@ class BottlePipeline {
 
 		$this->init_session();
 
-		preg_match('/^\/(bottle-debug-pow)(.*)/', $this->req_path, $matches, PREG_OFFSET_CAPTURE);
-		if ( $matches ) {
-			BottleUtils::debug_log('debug screen');
-			$pow = new BottlePow( $this );
-			$pow->verify_pow( $this->session_id, $this->ip, $this->pow_difficulty );
-			$this->exit_pipeline_with_pow( $pow, false );
-			exit();
-		}
+		/* ---- perform PoW if enabled ---- */
+		if ( $this->pow_enabled and $this->pow_session_timeout ) {
+			preg_match('/^\/(bottle-debug-pow)(.*)/', $this->req_path, $matches, PREG_OFFSET_CAPTURE);
+			if ( $matches ) {
+				BottleUtils::debug_log('debug screen');
+				$pow = new BottlePow( $this );
+				$pow->verify_pow( $this->session_id, $this->ip, $this->pow_difficulty );
+				$this->exit_pipeline_with_pow( $pow, false );
+				exit();
+			}
 
-		$pow = new BottlePow( $this );
-		if ( $pow->verify_pow( $this->session_id, $this->ip, $this->pow_difficulty ) ) {
-			BottleUtils::debug_log('pipeline pow verified');
-			$this->exit_pipeline_clean();
-			return;
+			$pow = new BottlePow( $this );
+			if ( $pow->verify_pow( $this->session_id, $this->ip, $this->pow_difficulty ) ) {
+				BottleUtils::debug_log('pipeline pow verified');
+				$this->exit_pipeline_clean();
+				return;
+			}
 		}
+		/* ---- end PoW check ---- */
 
 		$session_tests = BottleUtils::get_all_classes_of_type('BottleTestSessionBase');
 		$this->run_tests( $session_tests );
@@ -377,6 +368,12 @@ class BottlePipeline {
 		$this->session->persist_session();
 		$pow->write_page( $this->session_id, $this->req_url, $auto );
 
+		/**
+		 * note that record_pow with throttle:true will display the overall action in the requests log as "Throttle".
+		 * This is because when PoW is enabled, it never truly performs request blocking. So while the 404 test
+		 * might trigger a block at the test level. when PoW is enabled, it will act as a throttle by presenting
+		 * the PoW.
+		 */
 		$this->record_pow( 'Requested', true ); // throttle:true
 		
 		$this->finish();
@@ -385,7 +382,11 @@ class BottlePipeline {
 
 	// display a throttle and 429
 	public function exit_pipeline_with_throttle( $message ) {
-		echo '<h1>Throttled, please try again in a few minutes</h1>';
+
+		//echo '<h1>Throttled, please try again in a few minutes</h1>';
+		printf( '<h1>%s</h1>',
+			esc_html( BottleUtils::safe_const('BOTTLE_STR_THROTTLED', 'Throttled, please try again in a few minutes') )
+		);
 		if ($message) {
 			echo esc_html($message);
 		}
@@ -461,8 +462,10 @@ class BottlePipeline {
 				}
 				if (!$test_result) {
 					switch ($r->result) {
-						case BOTTLE_RESULT_THROTTLE:
 						case BOTTLE_RESULT_BLOCK:
+							$test_result = 'block';
+							break;
+						case BOTTLE_RESULT_THROTTLE:
 							$test_result = 'throttle';
 							break;
 						case BOTTLE_RESULT_EXCLUDE:
@@ -496,8 +499,10 @@ class BottlePipeline {
 			foreach ($all_results as $r) {
 
 				switch ($r->result) {
-					case BOTTLE_RESULT_THROTTLE:
 					case BOTTLE_RESULT_BLOCK:
+						$action = 'block';
+						break 2; // break out of the foreach
+					case BOTTLE_RESULT_THROTTLE:
 						$action = 'throttle';
 						break 2; // break out of the foreach
 					case BOTTLE_RESULT_EXCLUDE:

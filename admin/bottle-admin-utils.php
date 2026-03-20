@@ -129,92 +129,145 @@ class BottleAdminUtils {
     private static function format_action_cell($action) {
         switch (strtolower($action)) {
             case 'pass':
-                return '<span style="color: green;"><span class="dashicons dashicons-saved"></span> Pass</span>';
+                return '<span style="color: green;"><span class="dashicons dashicons-saved"></span> ' . esc_html__('Pass', 'bottle') . '</span>';
                 break;
             case 'pow_solved':
-                return '<span style="color: blue;"><span class="dashicons dashicons-calculator"></span> PoW Exclude</span>';
+                return '<span style="color: blue;"><span class="dashicons dashicons-calculator"></span> ' . esc_html__('PoW Exclude', 'bottle') . '</span>';
                 break;
             case 'exclude':
-                return '<span style="color: blue;"><span class="dashicons dashicons-minus"></span> Exclude</span>';
+                return '<span style="color: blue;"><span class="dashicons dashicons-minus"></span> ' . esc_html__('Exclude', 'bottle') . '</span>';
                 break;
             case 'throttle':
-                return '<span style="color: darkorange;"><span class="dashicons dashicons-filter"></span> Throttle</span>';
-                break;                
+                return '<span style="color: darkorange;"><span class="dashicons dashicons-filter"></span> ' . esc_html__('Throttle', 'bottle') . '</span>';
+                break;
+            case 'block':
+                return '<span style="color: red;"><span class="dashicons dashicons-no"></span> ' . esc_html__('Block', 'bottle') . '</span>';
+                break;
             default:
                 return $action;
         }
     }
 
     private static function format_for_reason($data) {
-        /*
-        define('BOTTLE_REASON_HTTP_404s',       '404s');
-        define('BOTTLE_REASON_SESSION_IPS',     'session_ips');
-        define('BOTTLE_REASON_SESSION_RATE',    'session_rate');
-        define('BOTTLE_REASON_OVERALL',         'overall_throttle');
-        define('BOTTLE_REASON_POW_SOLVED',      'PoW_solved');
-        */
 
         switch ($data) {
             case BOTTLE_REASON_HTTP_404s:
-                return '<span style="color: darkorange;">Throttle: Request 404s</span>';
+                return '<span style="color: darkorange;">' . esc_html__('Throttle', 'bottle') . ': ' . esc_html__('Request 404s', 'bottle') . '</span>';
                 break;
             case BOTTLE_REASON_HTTP_RATE:
-                return '<span style="color: darkorange;">Throttle: IP Request Rate</span>';
+                return '<span style="color: darkorange;">' . esc_html__('Throttle', 'bottle') . ': ' . esc_html__('IP Request Rate', 'bottle') . '</span>';
                 break;
             case BOTTLE_REASON_SESSION_IPS:
-                return '<span style="color: darkorange;">Throttle: Session IPs</span>';
+                return '<span style="color: darkorange;">' . esc_html__('Throttle', 'bottle') . ': ' . esc_html__('Session IPs', 'bottle') . '</span>';
                 break;
             case BOTTLE_REASON_SESSION_RATE:
-                return '<span style="color: darkorange;">Throttle: Session Rate</span>';
+                return '<span style="color: darkorange;">' . esc_html__('Throttle', 'bottle') . ': ' . esc_html__('Session Rate', 'bottle') . '</span>';
                 break;
             case BOTTLE_REASON_OVERALL:
-                return '<span style="color: red;">Throttle: Session Overall</span>';
+                return '<span style="color: red;">' . esc_html__('Throttle', 'bottle') . ': ' . esc_html__('Session Overall', 'bottle') . '</span>';
                 break;
             case BOTTLE_REASON_POW_SOLVED:
-                return '<span style="color: blue;">PoW: Solved</span>';
+                return '<span style="color: blue;">' . esc_html__('PoW', 'bottle') . ': ' . esc_html__('Solved', 'bottle') . '</span>';
                 break;
             default:
                 return $data;
         }
     }
 
+    private static function format_test_name($test_name) {
+        switch ($test_name) {
+            case 'IP':
+                return esc_html__('IP', 'bottle');
+                break;
+            case 'URL':
+                return esc_html__('URL', 'bottle');
+                break;
+            case 'Authenticated':
+                return esc_html__('Authenticated', 'bottle');
+                break;
+            case 'Per IP':
+                return esc_html__('Per IP', 'bottle');
+                break;
+            case 'Request Rate':
+                return esc_html__('Request Rate', 'bottle');
+                break;
+            case 'Overall':
+                return esc_html__('Overall', 'bottle');
+                break;
+            case 'Rate Per IP':
+                return esc_html__('Rate Per IP', 'bottle');
+                break;
+            case 'Static 404':
+                return esc_html__('Static 404', 'bottle');
+                break;
+            default:
+                return $test_name;
+        }
+    }
+
+    public static function format_test_result($result_string) {
+        switch ($result_string) {
+            case 'disabled';
+                return esc_html__('disabled', 'bottle');
+                break;
+            case 'skipped';
+                return esc_html__('skipped', 'bottle');
+                break;
+            case 'throttle';
+                return esc_html__('throttle', 'bottle');
+                break;
+            case 'block';
+                return esc_html__('block', 'bottle');
+                break;
+            case 'exclude';
+                return esc_html__('exclude', 'bottle');
+                break;
+            case 'pass';
+                return esc_html__('pass', 'bottle');
+                break;
+            default:
+                return $result_string;
+        }
+    }
+
     private static function format_cell($data) {
-        //$data = preg_replace('/:/', ': ', $data);
         $items = explode(';', $data);
         $newstr = '';
         foreach ($items as $item) {
             $steps = explode(':', $item);
             if (sizeof($steps) > 1) {
-                //error_log(print_r($steps,true));
+                $concat = self::format_test_name($steps[0]) . ': ' . self::format_test_result($steps[1]);
                 switch (strtolower($steps[1])) {
                     case 'pass':
-                        $newstr .= '<span style="color: green;">' . $steps[0] . ': ' . $steps[1] . '</span><br />';
+                        $newstr .= '<span style="color: green;">' . $concat . '</span><br />';
                         break;
                     case 'exclude':
                     case 'solved':
                     case 'verified':
-                        $newstr .= '<span style="color: blue;">' . $steps[0] . ': ' . $steps[1] . '</span><br />';
+                        $newstr .= '<span style="color: blue;">' . $concat . '</span><br />';
                         break;
                     case 'skipped':
                     case 'disabled':
-                        $newstr .= '<span style="color: grey;">' . $steps[0] . ': ' . $steps[1] . '</span><br />';
+                        $newstr .= '<span style="color: grey;">' . $concat . '</span><br />';
                         break;
                     case 'requested':
                     case 'throttle':
-                        $newstr .= '<span style="color: darkorange;">' . $steps[0] . ': ' . $steps[1] . '</span><br />';
+                        $newstr .= '<span style="color: darkorange;">' . $concat . '</span><br />';
+                        break;
+                    case 'block':
+                        $newstr .= '<span style="color: red;">' . $concat . '</span><br />';
                         break;
                     default:
-                        $newstr .= $steps[0] . ': ' . $steps[1] . '<br />';
+                        $newstr .= $concat . '<br />';
                 }
             }
         }
 
         return '<div style="white-space: nowrap;">' . $newstr . '</div>';
-        //return '<div style="white-space: nowrap;">' . preg_replace('/;/', '<br>', $data) . '</div>';
     }
 
     // todo pass in a "format" or table type parameter so we can switch on that instead of this
-    // hack wit the number of split items.
+    // hack with the number of split items.
     public static function format_for_table($data) {
         $output = [];
         if ($data and is_array($data)) {

@@ -17,14 +17,14 @@ abstract class Bottle_List extends WP_List_Table {
 
     public function __construct() {
         parent::__construct( [
-            'singular' => 'Bottle List',
-            'plural' => 'Bottle List',
+            'singular' => esc_html__('Bottle List', 'bottle'),
+            'plural' => esc_html__('Bottle List', 'bottle'),
             'ajax' => true,
         ]);
     }
 
     public function no_items() {
-        echo( 'No items' );
+        esc_html_e('No items', 'bottle');
     }
 
     public function column_default( $item, $column_name ) {
@@ -123,14 +123,14 @@ class Bottle_Requests_List extends Bottle_List {
 
     function get_columns() {
         return [
-            'time'      => 'Time',
-            'ip'        => 'IP',
-            'action'    => 'Action',
-            'path'      => 'Path',
-            'exclude'   => 'Exclude',
-            'session'   => 'Session',
-            'request'   => 'Request',
-            'pow'       => 'PoW',
+            'time'      => esc_html__('Time', 'bottle'),
+            'ip'        => esc_html__('IP', 'bottle'),
+            'action'    => esc_html__('Action', 'bottle'),
+            'path'      => esc_html__('Path', 'bottle'),
+            'exclude'   => esc_html__('Exclude', 'bottle'),
+            'session'   => esc_html__('Session', 'bottle'),
+            'request'   => esc_html__('Request', 'bottle'),
+            'pow'       => esc_html__('PoW', 'bottle'),
         ];
     }
 
@@ -150,10 +150,10 @@ class Bottle_Throttle_List extends Bottle_List {
 
     function get_columns() {
         return [
-            'time'      => 'Time',
-            'ip'        => 'IP',
-            'action'    => 'Action',
-            'path'      => 'Path',
+            'time'      => esc_html__('Time', 'bottle'),
+            'ip'        => esc_html__('IP', 'bottle'),
+            'action'    => esc_html__('Action', 'bottle'),
+            'path'      => esc_html__('Path', 'bottle'),
         ];
     }
 
@@ -173,8 +173,8 @@ class Bottle_Paths_List extends Bottle_List {
 
     function get_columns() {
         return [
-            'count'     => 'Count',
-            'path'      => 'Path',
+            'count'     => esc_html__('Count', 'bottle'),
+            'path'      => esc_html__('Path', 'bottle'),
         ];
     }
 
@@ -202,8 +202,8 @@ class Bottle_IPs_List extends Bottle_List {
 
     function get_columns() {
         return [
-            'count'     => 'Count',
-            'ip'        => 'IP',
+            'count'     => esc_html__('Count', 'bottle'),
+            'ip'        => esc_html__('IP', 'bottle'),
         ];
     }
 

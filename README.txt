@@ -1,12 +1,13 @@
 === Bottle ===
-Contributors: benrowland
-Requires at least: 6.7
-Requires PHP: 7.4
-Tested up to: 6.9
-Stable tag: 0.2.2
-License: GPLv3 or later
-License URI: https://www.gnu.org/licenses/gpl-3.0.html
-Tags: bot, security, firewall, throttle
+Contributors:           benrowland
+Author URI:             https://www.tecture.com
+Requires at least:      6.7
+Requires PHP:           7.4
+Tested up to:           6.9
+Stable tag:             0.2.3
+License:                GPLv3 or later
+License URI:            https://www.gnu.org/licenses/gpl-3.0.html
+Tags:                   bot, security, firewall, throttle
 
 Bottle is a bot throttling plugin.
 
@@ -80,6 +81,12 @@ Today, we run it on all of our sites. We find it protects them while minimizing 
 14. The Proof-of-Work presented to throttled clients.
 
 == Changelog ==
+
+= 0.2.3 =
+* Created POT file for translators
+* Enhancement: Requests log blocking display
+* Enhancement: Added settings link to plugins list
+* Bug: Fixed settings file upgrade error
 
 = 0.2.2 =
 * Initial release

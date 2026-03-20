@@ -2,6 +2,21 @@
 defined( 'ABSPATH' ) or die( 'Error' );
 
 class BottleUtils {
+
+	/**
+	 * Safely get the value of a constant and prevent errors if the constant has not yet been defined.
+	 * This keeps logs clean when performing an upgrade and establishing new settings.
+	 */
+	public static function safe_const($name, $val = false) {
+		if ( ! defined($name) ) {
+			BottleUtils::debug_log( 'undefined const ' . $name );
+			return $val;
+		} else {
+            //BottleUtils::debug_log( 'const ' . $name . ' ' . constant($name));
+			return constant($name);
+		}
+	}
+
 	public static function mem_convert($size)
 	{
 		$unit= ['b','kb','mb','gb','tb','pb'];
@@ -53,6 +68,14 @@ class BottleUtils {
             }
         }
         return $children;
+    }
+
+    public static function test_filesystem_direct() {
+		if ( ! class_exists( 'WP_Filesystem_Direct' ) ) {
+			require_once( ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php' );	
+			require_once( ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php' );
+		}
+        return class_exists( 'WP_Filesystem_Direct' );
     }
 
     public static function test_file_path( $path ) {

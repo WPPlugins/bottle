@@ -37,7 +37,7 @@ class BottleSettingsUI {
         // This page will be under "Settings"
         add_options_page(
             'Settings Admin', 
-            'Bottle Settings', 
+            esc_html__('Bottle Settings', 'bottle'), 
             'manage_options', 
             $this->page, 
             [ $this, 'create_admin_page' ]
@@ -100,6 +100,17 @@ class BottleSettingsUI {
     }
 
     /**
+     * a tiny helper function that allows us to keep the .pot file free of html and apply the <code></code>
+     * to the string after the fact
+     */
+    private function format_tags($string) {
+        $pattern = '/get_transient|set_transient|REMOTE_ADDR|HTTP_X_FORWARDED_FOR/';
+        return preg_replace_callback($pattern, function($match) {
+            return '<code>' . $match[0] . '</code>';
+        }, $string);
+    }
+
+    /**
      * Options page callback
      */
     public function create_admin_page()
@@ -130,44 +141,40 @@ class BottleSettingsUI {
 
             <ul class="bottle nav nav-tabs" id="bottle-tabs" role="tablist">
                 <li class="bottle nav-item" role="presentation">
-                    <button class="nav-link active" id="settings-tab" data-bs-toggle="tab" data-bs-target="#settings" type="button" role="tab" aria-controls="settings" aria-selected="true">Settings</button>
+                    <button class="nav-link active" id="settings-tab" data-bs-toggle="tab" data-bs-target="#settings" type="button" role="tab" aria-controls="settings" aria-selected="true"><?php esc_html_e('Settings', 'bottle') ?></button>
                 </li>
                 <?php if ( $requests_enabled ) { ?>
                 <li class="bottle nav-item" role="presentation">
-                    <button class="nav-link" id="requests-tab" data-bs-toggle="tab" data-bs-target="#requests" type="button" role="tab" aria-controls="requests" aria-selected="false">Requests</button>
+                    <button class="nav-link" id="requests-tab" data-bs-toggle="tab" data-bs-target="#requests" type="button" role="tab" aria-controls="requests" aria-selected="false"><?php esc_html_e('Requests', 'bottle') ?></button>
                 </li>
                 <?php } ?>
                 <?php if ( $logging_enabled ) { ?>
                 <li class="bottle nav-item" role="presentation">
-                    <button class="nav-link" id="log-tab" data-bs-toggle="tab" data-bs-target="#log" type="button" role="tab" aria-controls="log" aria-selected="false">Log</button>
+                    <button class="nav-link" id="log-tab" data-bs-toggle="tab" data-bs-target="#log" type="button" role="tab" aria-controls="log" aria-selected="false"><?php esc_html_e('Log', 'bottle') ?></button>
                 </li>
                 <li class="bottle nav-item" role="presentation">
-                    <button class="nav-link" id="paths-tab" data-bs-toggle="tab" data-bs-target="#paths" type="button" role="tab" aria-controls="paths" aria-selected="false">Paths</button>
+                    <button class="nav-link" id="paths-tab" data-bs-toggle="tab" data-bs-target="#paths" type="button" role="tab" aria-controls="paths" aria-selected="false"><?php esc_html_e('Paths', 'bottle') ?></button>
                 </li>
                 <li class="bottle nav-item" role="presentation">
-                    <button class="nav-link" id="ips-tab" data-bs-toggle="tab" data-bs-target="#ips" type="button" role="tab" aria-controls="ips" aria-selected="false">IPs</button>
+                    <button class="nav-link" id="ips-tab" data-bs-toggle="tab" data-bs-target="#ips" type="button" role="tab" aria-controls="ips" aria-selected="false"><?php esc_html_e('IPs', 'bottle') ?></button>
                 </li>
                 <?php } ?>
                 <li class="bottle nav-item" role="presentation">
-                    <button class="nav-link" id="docs-tab" data-bs-toggle="tab" data-bs-target="#docs" type="button" role="tab" aria-controls="docs" aria-selected="false">Docs</button>
+                    <button class="nav-link" id="docs-tab" data-bs-toggle="tab" data-bs-target="#docs" type="button" role="tab" aria-controls="docs" aria-selected="false"><?php esc_html_e('Docs', 'bottle') ?></button>
                 </li>
             </ul>
             <div class="tab-content" id="bottle-tab-content">
 
                 <div class="tab-pane fade show active" id="settings" role="tabpanel" aria-labelledby="settings-tab">
                     <h2>
-                        Bottle Settings
+                        <?php esc_html_e('Bottle Settings', 'bottle') ?>
                         <div id="bottle-settings-spinner" class="spinner-grow spinner-grow-sm text-secondary ms-auto" style="display: none; margin-bottom: 0.2em;" role="status" aria-hidden="true"></div>
                     </h2>
                     <div>
                         <p>
-                            Bottle is a bot throttle that can help protect WordPress sites from attacks. Bottle uses a JWT-based
-                            session as one measure of bot activity, and uses transients to track other activity. Please use it
-                            alongside a memory cache such as Redis, as <code>get_transient</code> and <code>set_transient</code> otherwise make database calls
-                            and will slow down processing. Bottle is not a firewall and will not block or sanitize malicious attacks.
-                            However, since such attacks are typically performed in large quantities, Bottle can be effective
-                            at slowing such attacks. All Bottle throttles are temporary and are released after their respective
-                            measurement time windows.
+                            <?php echo $this->format_tags( esc_html__(
+                                "Bottle is a bot throttle that can help protect WordPress sites from attacks. Bottle uses a JWT-based session as one measure of bot activity, and uses transients to track other activity. Please use it alongside a memory cache such as Redis, as get_transient and set_transient otherwise make database calls and will slow down processing. Bottle is not a firewall and will not block or sanitize malicious attacks. However, since such attacks are typically performed in large quantities, Bottle can be effective at slowing such attacks. All Bottle throttles are temporary and are released after their respective measurement time windows."
+                            , 'bottle')) ?>
                         </p>
                     </div>
                     <div>
@@ -177,9 +184,9 @@ class BottleSettingsUI {
                         ?>
                         <div id="bottle-stats" class="bottle-stats-flex container" style="display: <?php echo esc_html($display_stats) ?>">
                             <div class="row">
-                                <div class="col"><div class="p-3 bottle-stats-box">Latest Activity:<br /><span id="bottle-stats-last"><?php echo esc_html($this->get_stats()['last']) ?></span></div></div>
-                                <div class="col"><div class="p-3 bottle-stats-box">Rate:<br /><span id="bottle-stats-rate"><?php echo esc_html($this->get_stats()['rate']) ?><span></div></div>
-                                <div class="col"><div class="p-3 bottle-stats-box">Current Time:<br /><span id="bottle-stats-time"><?php echo esc_html($this->get_stats()['time']) ?></span></div></div>
+                                <div class="col"><div class="p-3 bottle-stats-box"><?php esc_html_e('Latest Activity:', 'bottle') ?><br /><span id="bottle-stats-last"><?php echo esc_html($this->get_stats()['last']) ?></span></div></div>
+                                <div class="col"><div class="p-3 bottle-stats-box"><?php esc_html_e('Rate:', 'bottle') ?><br /><span id="bottle-stats-rate"><?php echo esc_html($this->get_stats()['rate']) ?><span></div></div>
+                                <div class="col"><div class="p-3 bottle-stats-box"><?php esc_html_e('Current Time', 'bottle') ?><br /><span id="bottle-stats-time"><?php echo esc_html($this->get_stats()['time']) ?></span></div></div>
                             </div>
                             <div id="bottle-stats-timeframe"><?php echo esc_html($this->get_stats()['timeframe']) ?></div>
                         </div>
@@ -187,12 +194,11 @@ class BottleSettingsUI {
                         } 
                         ?>
                         <p>
-                            Client IP Address: <?php echo esc_html(BottleUtils::get_the_user_ip()); ?><br />
-                            The client IP address is displayed to make sure Bottle can appropriately perform its measurement on
-                            the correct IP. When a website is configured behind a proxy, Bottle relies on both <code>REMOTE_ADDR</code> and <code>HTTP_X_FORWARDED_FOR</code> 
-                            to identify a connecting client's IP address. If this IP address is blank or incorrect, do not enable 
-                            Bottle, and please review your site's configuration. Bottle does not rely solely on <code>HTTP_X_FORWARDED_FOR</code> 
-                            because it can be easily spoofed.
+                            <?php esc_html_e('Client IP Address:', 'bottle') ?>
+                            <?php echo esc_html(BottleUtils::get_the_user_ip()); ?><br />
+                            <?php echo $this->format_tags( esc_html__(
+                                "The client IP address is displayed to make sure Bottle can appropriately perform its measurement on the correct IP. When a website is configured behind a proxy, Bottle relies on both REMOTE_ADDR and HTTP_X_FORWARDED_FOR to identify a connecting client's IP address. If this IP address is blank or incorrect, do not enable Bottle, and please review your site's configuration. Bottle does not rely solely on HTTP_X_FORWARDED_FOR because it can be easily spoofed."
+                            , 'bottle')) ?>
                         </p>
                     </div>
                     <br />
@@ -210,20 +216,14 @@ class BottleSettingsUI {
 
                 <div class="tab-pane fade" id="docs" role="tabpanel" aria-labelledby="docs-tab">
                     <div>
+                        <h2>Varnish</h2>
                         <p>
-                            To use Bottle in a varnish cache configuration, adjustments must be made to the vcl
-                            to pass the bottle cookies to and from the backend without impacting the hash
-                            algorithm so that varnish will continue to cache static pages. (Most developers
-                            likely start with the <a href="https://www.varnish-software.com/developers/tutorials/configuring-varnish-wordpress/" target="_blank">varnish-provided wordpress vcl</a>.)
+                        <?php esc_html_e(
+                            "To use Bottle in a varnish cache configuration, adjustments must be made to the vcl to pass the bottle cookies to and from the backend without impacting the hash algorithm so that varnish will continue to cache static pages. Without implementing this, every static page request made to a varnish-cached site will break through the cache due to the set-cookie being performed on each response. While this provides the throttling benefits of Bottle, it negates the benefits of using varnish. With this adjustment, we allow varnish to take on all traffic, and only requests for non-cached pages will head to the backend and will filter through Bottle. This is useful in a situation where a large volume of 404 requests are being made, or when a site has a very large number of uncached pages."
+                        , 'bottle') ?>
+                        </p>
                         <p>
-                        <p>
-                            Without implementing this, every static page request made to a varnish-cached site will
-                            break through the cache due to the set-cookie being performed on each response. While
-                            this provides the throttling benefits of Bottle, it negates the benefits of using
-                            varnish. With this adjustment, we allow varnish to take on all traffic, and only
-                            requests for non-cached pages will head to the backend and will filter through
-                            Bottle. This is useful in a situation where a large volume of 404 requests are being
-                            made, or when a site has a very large number of uncached pages.
+                            <a href="https://www.varnish-software.com/developers/tutorials/configuring-varnish-wordpress\" target="_blank">Sample WordPress VCL</a>
                         </p>
 <pre>
 sub vcl_recv {
@@ -338,22 +338,23 @@ sub vcl_deliver {
 
                 <div class="tab-pane fade" id="requests" role="tabpanel" aria-labelledby="requests-tab">
                     <h2>
-                        Requests
+                        <?php esc_html_e('Requests', 'bottle') ?>
                         <div id="bottle-requests-spinner" class="spinner-grow spinner-grow-sm text-secondary ms-auto" style="display: none; margin-bottom: 0.2em;" role="status" aria-hidden="true"></div>
                     </h2>
                     <p>
-                        This is a live view of all requests to WordPress. Its purpose is to help you to configure Bottle's throttle settings.
-                        Once configured, please disable the "Request Logging Enabled" setting, as this feature writes each request to a log file.
-                        Each of the tests under Exclude, Session, and Request correspond to settings. Each can be enabled or disabled.
+                        <?php esc_html_e(
+                            "This is a live view of all requests to WordPress. Its purpose is to help you to configure Bottle's throttle settings. Once configured, please disable the \"Request Logging Enabled\" setting, as this feature writes each request to a log file. Each of the tests under Exclude, Session, and Request correspond to settings. Each can be enabled or disabled."
+                        , 'bottle') ?>
                     </p>
                     <p>
                         <ul style="font-size: 13px; line-height: 1.1em;">
-                            <li><span style="color: grey;">disabled:</span> indicates that a test has been disabled in settings</li>
-                            <li><span style="color: green;">pass:</span> indicates that the test has run and Bottle is measuring the request, but it hasn't triggered a threshold that would cause throttling</li>
-                            <li><span style="color: blue;">exclude:</span> indicates that the request matches exclusion criteria and Bottle did not process it</li>
-                            <li><span style="color: darkorange;">throttle:</span> indicates that the request exceeded the throttle criteria for a test</li>
-                            <li><span style="color: grey;">skipped:</span> indicates that the test was skipped due to a prior test being triggered (either exclude or throttle)</li>
-                            <li><span style="color: blue;">solved/verified:</span> indicates that the proof-of-work (PoW) has been solved (or verified from the user's session), allowing the request to pass through without throttling or measurement</li>
+                            <?php /** Note: these strings match to BottleAdminUtils::format_test_result() */ ?>
+                            <li><span style="color: grey;"><?php esc_html_e('disabled', 'bottle') ?>:</span> <?php esc_html_e("indicates that a test has been disabled in settings", 'bottle') ?></li>
+                            <li><span style="color: green;"><?php esc_html_e('pass', 'bottle') ?>:</span> <?php esc_html_e("indicates that the test has run and Bottle is measuring the request, but it hasn't triggered a threshold that would cause throttling", 'bottle') ?></li>
+                            <li><span style="color: blue;"><?php esc_html_e('exclude', 'bottle') ?>:</span> <?php esc_html_e("indicates that the request matches exclusion criteria and Bottle did not process it", 'bottle') ?></li>
+                            <li><span style="color: darkorange;"><?php esc_html_e('throttle', 'bottle') ?>:</span> <?php esc_html_e("indicates that the request exceeded the throttle criteria for a test", 'bottle') ?></li>
+                            <li><span style="color: grey;"><?php esc_html_e('skipped', 'bottle') ?>:</span> <?php esc_html_e("indicates that the test was skipped due to a prior test being triggered (either exclude or throttle)", 'bottle') ?></li>
+                            <li><span style="color: blue;"><?php esc_html_e('solved', 'bottle') ?>/<?php esc_html_e('verified', 'bottle') ?>:</span> <?php esc_html_e("indicates that the proof-of-work (PoW) has been solved (or verified from the user's session), allowing the request to pass through without throttling or measurement", 'bottle') ?></li>
                         </ul>
                     </p>
                     <?php
@@ -365,13 +366,13 @@ sub vcl_deliver {
 
                 <div class="tab-pane fade" id="log" role="tabpanel" aria-labelledby="log-tab">
                     <h2>
-                        Throttle Log
+                        <?php esc_html_e('Throttle Log', 'bottle') ?>
                         <div id="bottle-log-spinner" class="spinner-grow spinner-grow-sm text-secondary ms-auto" style="display: none; margin-bottom: 0.2em;" role="status" aria-hidden="true"></div>
                     </h2>
                     <p>
-                        This is a live view of all throttle-related actions taken by Bottle. It is not a view of all requests. An all requests view can
-                        be enabled for configuration/debugging purposes by enabling "Request Logging Enabled." The actions logged here are Throttle
-                        or proof-of-work (PoW), if enabled.)
+                        <?php esc_html_e(
+                            "This is a live view of all throttle-related actions taken by Bottle. It is not a view of all requests. An all requests view can be enabled for configuration/debugging purposes by enabling \"Request Logging Enabled.\" The actions logged here are Throttle or proof-of-work (PoW), if enabled."
+                        , 'bottle') ?>
                     </p>                    
                     <?php
                     $table = new Bottle_Throttle_List();
@@ -382,11 +383,11 @@ sub vcl_deliver {
 
                 <div class="tab-pane fade" id="paths" role="tabpanel" aria-labelledby="paths-tab">
                     <h2>
-                        Paths
+                        <?php esc_html_e('Paths', 'bottle') ?>
                         <div id="bottle-paths-spinner" class="spinner-grow spinner-grow-sm text-secondary ms-auto" style="display: none; margin-bottom: 0.2em;" role="status" aria-hidden="true"></div>
                     </h2>
                     <p>
-                        This is a live view of all throttled paths (last 1000 throttle log entries).
+                        <?php esc_html_e("This is a live view of all throttled paths (last 1000 throttle log entries).", 'bottle') ?>
                     </p>                    
                     <?php
                     $table = new Bottle_Paths_List();
@@ -397,11 +398,11 @@ sub vcl_deliver {
                 
                 <div class="tab-pane fade" id="ips" role="tabpanel" aria-labelledby="ips-tab">
                     <h2>
-                        IPs
+                        <?php esc_html_e('IPs', 'bottle') ?>
                         <div id="bottle-ips-spinner" class="spinner-grow spinner-grow-sm text-secondary ms-auto" style="display: none; margin-bottom: 0.2em;" role="status" aria-hidden="true"></div>
                     </h2>
                     <p>
-                        This is a live view of all throttled IPs (last 1000 throttle log entries).
+                        <?php esc_html_e("This is a live view of all throttled IPs (last 1000 throttle log entries).", 'bottle') ?>
                     </p>                    
                     <?php
                     $table = new Bottle_IPs_List();
@@ -438,7 +439,7 @@ sub vcl_deliver {
                         add_settings_error(
                             $this->page . '_errors',
                             'not-numeric', // part of error message ID id="setting-error-not-enough"
-                            'Not numeric',
+                            esc_html__('Not numeric', 'bottle'),
                             'error' // success, warning, info
                         );
                     }
@@ -460,7 +461,7 @@ sub vcl_deliver {
                             add_settings_error(
                                 $this->page . '_errors',
                                 'path-error',
-                                'Error: please specify a path outside of wp-content directory',
+                                esc_html__( 'Error: please specify a path outside of wp-content directory', 'bottle' ),
                                 'error'
                             );
                             BottleUtils::debug_log('wp-content path error!');
@@ -475,7 +476,7 @@ sub vcl_deliver {
                             add_settings_error(
                                 $this->page . '_errors',
                                 'path-error',
-                                'Path error',
+                                esc_html__( 'Path error', 'bottle' ),
                                 'error'
                             );
                         }
@@ -521,7 +522,7 @@ sub vcl_deliver {
             esc_attr( $args['key'] ),
             esc_attr( $color ),
             esc_attr( $args['key'] ),
-            esc_attr( $args['description'] )
+            esc_html( $args['description'] )
         );
     }
 
@@ -542,8 +543,8 @@ sub vcl_deliver {
             esc_attr($value)
         );
         printf(
-            '<span style="margin-left: 1em; font-size: .8em; color: #555;">Default: %s</span>',
-            esc_attr( $args['default'] )
+            '<span style="margin-left: 1em; font-size: .8em; color: #555;">' . esc_html__('Default', 'bottle') . ': %s</span>',
+            esc_html( $args['default'] )
         );
     }
     public function number_callback( $args ) {
@@ -595,7 +596,7 @@ sub vcl_deliver {
 
             $settings = new BottleSettings();
             if ( ! $settings->write_settings() ) {
-                add_settings_error($this->page, 'settings-error', 'Error writing Bottle settings file; mu-plugin will not function', 'error');
+                add_settings_error($this->page, 'settings-error', esc_html__('Error writing Bottle settings file; mu-plugin will not function', 'bottle'), 'error');
             }
 
         }
@@ -624,7 +625,6 @@ sub vcl_deliver {
         
         $stats = [
             'categories' => [],
-            'summary' => '',
             'last' => '',
             'rate' => '',
             'time' => '',
@@ -656,20 +656,30 @@ sub vcl_deliver {
 
             $now = new DateTime();
             $now->setTimezone(wp_timezone());
-            $stats['summary'] = sprintf(
-                'Last %s throttle actions over %s (%s - %s)<br />Rate: %s / second<br />Current time: %s',
-                esc_attr($total),
-                esc_html($interval->format('%h hours, %i minutes, %s seconds')),
-                esc_attr($start_dt->format('Y-m-d H:i:s')),
-                esc_attr($end_dt->format('Y-m-d H:i:s')),
-                esc_html(round($total / $elapsed_seconds,4)),
-                esc_html($now->format('Y-m-d H:i:s T'))
-            );
 
-            $stats['last'] = sprintf( '%s throttle actions', esc_attr($total) );
-            $stats['rate'] = sprintf( '%s throttle requests/second', esc_html(round($total / $elapsed_seconds,4)) );
+            /* translators: number of total throttle actions logged. Example: 12 throttle actions. */
+            $stats['last'] = sprintf( esc_html__('%s throttle actions', 'bottle'), esc_html($total) );
+
+            /* translators: number of throttled requests per second. Example: 12 throttle requests/second. */
+            $stats['rate'] = sprintf( esc_html__('%s throttle requests/second', 'bottle'), esc_html(round($total / $elapsed_seconds,4)) );
+
             $stats['time'] = sprintf( '%s', esc_html($now->format('Y-m-d H:i:s T')) );
-            $stats['timeframe'] = sprintf( 'Last %s throttle actions over %s (%s - %s)', esc_attr($total), esc_html($interval->format('%h hours, %i minutes, %s seconds')), esc_attr($start_dt->format('Y-m-d H:i:s')), esc_attr($end_dt->format('Y-m-d H:i:s')));
+
+            /* translators: hour or hours elapsed */
+            $interval_string = sprintf( _n( '%s hour', '%s hours', $interval->format('%h'), 'bottle'), number_format_i18n( $interval->format('%h') ) );
+            /* translators: minute or minutes elapsed */
+            $interval_string .= ', ' . sprintf( _n( '%s minute', '%s minutes', $interval->format('%i'), 'bottle'), number_format_i18n( $interval->format('%i') ) );
+            /* translators: second or seconds elapsed */
+            $interval_string .= ', ' . sprintf( _n( '%s second', '%s seconds', $interval->format('%s'), 'bottle'), number_format_i18n( $interval->format('%s') ) );
+
+            $stats['timeframe'] = sprintf( 
+                /* translators: 1: last number of throttle actions recorded over a timeframe, 2: timeframe, 3: start date, 4: end date */
+                esc_html__('Last %1$s throttle actions over %2$s (%3$s - %4$s)', 'bottle'), 
+                esc_html($total), 
+                $interval_string,
+                esc_html($start_dt->format('Y-m-d H:i:s')), 
+                esc_html($end_dt->format('Y-m-d H:i:s'))
+            );
 
             if ($categories) {
                 foreach ($categories as $cat => $count) {
@@ -677,8 +687,8 @@ sub vcl_deliver {
                     $count_string = sprintf( _n( '%s request', '%s requests', $count, 'bottle' ), number_format_i18n( $count ) );
 
                     array_push($stats['categories'], [
-                        'key' => esc_attr($cat),
-                        'val' => esc_attr($count_string)
+                        'key' => esc_html($cat),
+                        'val' => esc_html($count_string)
                     ]);
                 }
             }
