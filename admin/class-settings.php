@@ -128,64 +128,74 @@ class BottleSettings {
             @file_put_contents($upload_base . '/.htaccess', "Deny from all", LOCK_EX);
         }
         if (file_exists($upload_base . '/bottle_settings.php')) {
-            wp_delete_file($upload_base . '/bottle_settings.php');
-        }
-        $str = '<?php' . PHP_EOL;
-        if ( ! @file_put_contents($upload_base . '/bottle_settings.php', $str, FILE_APPEND | LOCK_EX) ) {
-            return false;
-        }
-        foreach ($this->settings as $group => $group_settings) {
-            foreach ($group_settings['settings'] as $setting => $setting_data) {
-                $upper = strtoupper($setting);
-                $value = 0;
-                if ( isset($options[$setting]) ) {
-                    $value = $options[$setting];
-                } else {
-                    $value = $setting_data['default'];
-                }
-                if ( ! is_numeric($value) ) {
-                    $value = "'{$value}'";
-                }
-                $line = "define('BOTTLE_{$upper}', {$value});";
-                if ( ! @file_put_contents($upload_base . '/bottle_settings.php', $line . PHP_EOL , FILE_APPEND | LOCK_EX) ) {
-                    return false;
-                }
+            if ( ! wp_delete_file($upload_base . '/bottle_settings.php') ) {
+                return false;
             }
         }
+        // prepare a $str of the php settings to write
+        // an extra safeguard to make sure no file before we start writing
+        if ( ! file_exists($upload_base . '/bottle_settings.php')) {
+            $str = '<?php' . PHP_EOL;
+            foreach ($this->settings as $group => $group_settings) {
+                foreach ($group_settings['settings'] as $setting => $setting_data) {
+                    $upper = strtoupper($setting);
+                    $value = 0;
+                    if ( isset($options[$setting]) ) {
+                        $value = $options[$setting];
+                    } else {
+                        $value = $setting_data['default'];
+                    }
+                    if ( ! is_numeric($value) ) {
+                        $value = "'{$value}'";
+                    }
+                    $line = "define('BOTTLE_{$upper}', {$value});";
+                    $str .= $line . PHP_EOL;
+                }
+            }
 
-        $key = false;
-        if ( defined('BOTTLE_POW_KEY')) {
-            $key = BOTTLE_POW_KEY;
-        } else {
-            $key = BottleUtils::get_random_string(10);
+            /**
+             * Bottle PoW key generation
+             */
+            $key = false;
+            if ( defined('BOTTLE_POW_KEY')) {
+                $key = BOTTLE_POW_KEY;
+            } else {
+                $key = BottleUtils::get_random_string(10);
+            }
+
+            $str .= "define('BOTTLE_POW_KEY', '{$key}');" . PHP_EOL;
+
+            /**
+             * Strings used on the PoW screen; displayed before wordpress loads translations,
+             * so saving these to php is a workaround.
+             */
+            $language_strings = [
+                'BOTTLE_STR_ACCESS' =>       esc_html__("Access Website", 'bottle'),
+                'BOTTLE_STR_STATUS' =>       esc_html__("Status", 'bottle'),
+                'BOTTLE_STR_PENDING' =>      esc_html__("Pending", 'bottle'),
+                'BOTTLE_STR_CONFIRM' =>      esc_html__("Confirming your humanity...", 'bottle'),
+                'BOTTLE_STR_DONE' =>         esc_html__("Done!", 'bottle'),
+                'BOTTLE_STR_CONTINUE' =>     esc_html__("Continue", 'bottle'),
+                'BOTTLE_STR_ERROR' =>        esc_html__("An error occurred", 'bottle'),
+                'BOTTLE_STR_THROTTLED' =>    esc_html__("Throttled, please try again in a few minutes", 'bottle'), // for the 429 message
+            ];
+            
+            foreach ( $language_strings as $lang_key => $lang_text ) {
+                $str .= "define('{$lang_key}', '{$lang_text}');" . PHP_EOL;
+            }
+            
+            $str .= "define('BOTTLE_INSTALL', true);" . PHP_EOL;
+
+            // one-shot exclusive write of php settings file
+            if ( ! @file_put_contents($upload_base . '/bottle_settings.php', $str, LOCK_EX) ) {
+                return false;
+            }
+
+            // if file was written, we are successful
+            return true;
         }
 
-        $str = "define('BOTTLE_POW_KEY', '{$key}');" . PHP_EOL;
-
-        /**
-         * Strings used on the PoW screen; displayed before wordpress loads translations,
-         * so saving these to php is a workaround.
-         */
-        $language_strings = [
-            'BOTTLE_STR_ACCESS' =>       esc_html__("Access Website", 'bottle'),
-            'BOTTLE_STR_STATUS' =>       esc_html__("Status", 'bottle'),
-            'BOTTLE_STR_PENDING' =>      esc_html__("Pending", 'bottle'),
-            'BOTTLE_STR_CONFIRM' =>      esc_html__("Confirming your humanity...", 'bottle'),
-            'BOTTLE_STR_DONE' =>         esc_html__("Done!", 'bottle'),
-            'BOTTLE_STR_CONTINUE' =>     esc_html__("Continue", 'bottle'),
-            'BOTTLE_STR_ERROR' =>        esc_html__("An error occurred", 'bottle'),
-            'BOTTLE_STR_THROTTLED' =>    esc_html__("Throttled, please try again in a few minutes", 'bottle'), // for the 429 message
-        ];
-        
-        foreach ( $language_strings as $lang_key => $lang_text ) {
-            $str .= "define('{$lang_key}', '{$lang_text}');" . PHP_EOL;
-        }
-        
-        $str .= "define('BOTTLE_INSTALL', true);" . PHP_EOL;
-        if ( ! @file_put_contents($upload_base . '/bottle_settings.php', $str, FILE_APPEND | LOCK_EX) ) {
-            return false;
-        }
-
-        return true;
+        // couldn't delete the file or it was somehow already written, so we fail
+        return false;
     }
 }

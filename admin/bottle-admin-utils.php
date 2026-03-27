@@ -1,6 +1,8 @@
 <?php
 defined( 'ABSPATH' ) or die( 'Error' );
 
+define('BOTTLE_MAX_LINES_TO_PROCESS', 100000);
+
 class BottleAdminUtils {
 
     public static function read_file( $file, $lines ) {
@@ -76,6 +78,265 @@ class BottleAdminUtils {
         return $output_array;
 	}
 
+    /**
+     * efficient method to read from a given line in a file
+     */
+    private static function read_file_from_line($filePath, $startLine = 1, $maxLines = -1) {
+
+        /**
+         * @return Generator
+         * https://stackoverflow.com/questions/13246597/how-to-read-a-large-file-line-by-line
+         */
+        $fileData = function( $path ) {
+            $file = fopen($path, 'r');
+
+            if (!$file) {
+                return;
+            }    
+            while (($line = fgets($file)) !== false) {
+                yield $line;
+            }
+
+            fclose($file);
+        };
+
+        $count = 0;
+        $final = [];
+        foreach ($fileData( $filePath ) as $line) {
+            $count++;    
+            
+            if  ( 
+                    $count >= $startLine and
+                    (
+                        $maxLines == -1
+                        or
+                        $count < $startLine + $maxLines
+                    )
+                )
+            {
+                $final[] = $line;
+            }
+
+            if ( $maxLines > 0 and $count >= $startLine + $maxLines ) {
+                break;
+            }
+            
+        }
+        return [
+            'count' => $count - 1,
+            'lines' => $final
+        ];
+
+    }
+
+    /**
+     * this method is used by the UI to build the metrics tab and chart using plotly
+     * 
+     * It returns both categories and intervals with stats.
+     * 
+     * todo: revise this to get all sidecars
+     */
+    public static function get_stats_for_metrics() {
+        $files = self::get_log_files();
+                
+        $categories = [];
+        $intervals_array = [];
+
+        if ( $files ) {
+            
+            asort($files); // not sure if this is necessary, but we do need the dates to be properly sorted
+
+            // cap the chart at 7 days for now
+            $max = 7;
+            $end = sizeof($files) - 1;
+            $start = $end - $max + 1;
+            $start = ($start < 0) ? 0 : $start;
+
+            for ( $i = $start; $i <= $end; $i++ ) {
+                $file = $files[$i];
+                $obj = self::get_sidecar_from_log_file( $file );
+                if ( $obj and array_key_exists('intervals', $obj) ) {
+                    $intervals_array = array_merge( $intervals_array, $obj['intervals']);
+                }
+                if ( $obj and array_key_exists('categories', $obj) ) {
+                    foreach( $obj['categories'] as $cat => $count ) {
+                        if ( ! array_key_exists($cat, $categories) ) {
+                            $categories[$cat] = 0;
+                        }
+                        $categories[$cat] += $count;
+                    }
+                }
+            }
+        }
+
+        return [
+            $categories,
+            $intervals_array,
+        ];
+    }
+
+    // derive the sidecar path from the log file path
+    private static function sidecar_path_from_log_path( $file ) {
+        preg_match( '/wordpress-bottle-(\d{8})\.log/', $file, $matches );
+        if ( $matches and sizeof($matches) == 2 ) {
+            $path = BottleUtils::get_settings_path() . '/wordpress-bottle-' . $matches[1] . '.php';
+            return $path;
+        }
+        return false;
+    }
+
+    // get the sidecar object by unserializing the string
+    private static function get_sidecar_from_log_file( $file ) {
+        $path = self::sidecar_path_from_log_path( $file );
+        if ($path and file_exists($path)) {
+            $out = self::read_file_from_line( $path, 2, 1 ); // exclude the php line
+            $obj = unserialize($out['lines'][0]);
+            return $obj;
+        }
+        return false;
+
+    }
+
+    // add the php header to block access
+    private static function write_sidecar_from_log_file( $file, $unserialized_data ) {
+        $path = self::sidecar_path_from_log_path( $file );
+        if ($path) {
+            $str = '<?php exit(); ?>' . PHP_EOL;
+            $str .= serialize( $unserialized_data ) . PHP_EOL;
+            @file_put_contents($path, $str, LOCK_EX);
+
+        }
+    }
+
+    /**
+     * called by the cron to build sidecars progressively
+     */
+    public static function build_log_sidecar( $file ) {
+
+        $result = false;
+        $obj = self::get_sidecar_from_log_file( $file );
+
+        if ($obj) {
+            // if sidecar was loaded, identify where we left off from and process up to max lines (or eof)
+            $left_off = $obj['line_number'] + 1;
+
+            $out = self::read_file_from_line( $file, $left_off, BOTTLE_MAX_LINES_TO_PROCESS );
+            $lines = $out['lines'];
+
+            // start with existing sidecar and pick up where we left off
+            $result = self::process_data_for_sidecar( self::log_to_array($lines), $obj['categories'], $obj['intervals'] );
+            $result['line_number'] = $out['count'];
+        } else {
+            $out = self::read_file_from_line( $file, 1, BOTTLE_MAX_LINES_TO_PROCESS );
+            $lines = $out['lines'];
+            $result = self::process_data_for_sidecar( self::log_to_array($lines) );
+            $result['line_number'] = $out['count'];
+        }
+
+        if ( $file and $result ) {
+            self::write_sidecar_from_log_file( $file, $result );
+        }
+    }
+
+    /**
+     * processes array of logfile entries, exploded as arrays.
+     * log file entries are stored in format:
+     * date|IP|reason|path
+     */
+    private static function process_data_for_sidecar( $data, $categories = [], $intervals_array = [], $increment = 'hour' ) {
+
+        if ( ! is_array($data) ) {
+            return false;
+        }
+
+        // calculate the overall total categories of throttle reasons logged
+        foreach ( $data as $item ) {
+            $cat = $item[2]; // reason in position 3
+            if ( array_key_exists($cat, $categories ) ) {
+                $categories[$cat] = $categories[$cat] + 1;
+            } else {
+                $categories[$cat] = 1;
+            }
+        }
+        arsort($categories);
+
+        // pick a date in the log
+        $a_date = new DateTime($data[0][0]);
+
+        $first_dt = new DateTime( $a_date->format('Y-m-d 00:00') );
+        $last_dt = new DateTime( $a_date->format('Y-m-d 23:59') );
+
+        // calculate the intervals - should be a full 24 hours
+        $interval = $last_dt->diff($first_dt);
+
+        // group data by the hour
+        $interval_count = ($interval->d * 24) + ($interval->h) + 1;
+        $interval_format = 'Y-m-d H';
+        $interval_start_format = $interval_format . ':00:00';
+        $interval_append = ':00';
+        // for supporting grouping data by minute - currently unused
+        if ( $increment == 'minute' ) {
+            $interval_count = ($interval->d * 24 * 60) + ($interval->h * 60) + $interval->i;
+            $interval_format = 'Y-m-d H:i';
+            $interval_start_format = $interval_format . ':00';
+            $interval_append = '';
+        }
+                
+        $starting_point = new DateTime( $first_dt->format($interval_start_format));
+
+        // calculate and initialize all of the intervals, unless they already exist from the sidecar
+        for ( $i = 1; $i <= $interval_count + 1; $i++ ) {
+
+            // key off of the date in format Y-m-d H:00
+            $key = $starting_point->format($interval_format) . $interval_append;
+
+            // initialize if it doesn't exist
+            if ( ! array_key_exists($key, $intervals_array) ) {
+                $intervals_array[$key] = ['count' => 0];
+
+                foreach ($categories as $cat => $qty) {
+                    $intervals_array[$key][$cat] = 0;
+                }
+
+                $adj_date = clone $starting_point;
+                $adj_date->setTimezone(wp_timezone());
+                
+                $adj_date_strip = DateTime::createFromFormat($interval_format, $adj_date->format($interval_format));
+                $intervals_array[$key]['adj_date'] = $adj_date_strip->format($interval_format . $interval_append);
+            }
+
+            if ($increment == 'hour') {
+                $starting_point->modify('+1 hour');
+            } elseif ( $increment == 'minute' ) {
+                $starting_point->modify('+1 minute');
+            }
+        }
+
+        // process all of the log items
+        foreach ( $data as $item ) {
+            $date = DateTime::createFromFormat('Y-m-d H:i:s', $item[0]);
+            
+            $key = $date->format($interval_format) . $interval_append;
+            $category = $item[2]; // reason in position 3
+
+            if (!isset($intervals_array[$key][$category])) {
+                $intervals_array[$key][$category] = 0; // initialize missing element
+            }
+            $intervals_array[$key][$category]++; // increment the category count
+
+            if (!isset($intervals_array[$key]['count'])) {
+                $intervals_array[$key]['count'] = 0;
+            }
+            $intervals_array[$key]['count']++; // increment the total
+        }
+
+        return [
+            'categories' => $categories,
+            'intervals' => $intervals_array,
+        ];
+
+    }
+
     public static function log_to_array($data) {
         $output = [];
         if ($data and is_array($data)) {
@@ -87,6 +348,32 @@ class BottleAdminUtils {
             }
         }
         return $output;
+    }
+
+    /**
+     * identify the log files
+     */
+    public static function get_log_files() {
+        if ( defined('BOTTLE_LOGGING_ENABLED') and BOTTLE_LOGGING_ENABLED ) {
+            $files_array = [];
+            $base = '';
+            if ( defined('BOTTLE_LOGGING_PATH') and BOTTLE_LOGGING_PATH != '' ) {
+                $base = BOTTLE_LOGGING_PATH;
+            } else {
+                $base = BottleUtils::get_settings_path();
+            }
+            $files = glob( $base . '/wordpress-bottle-*.log' );
+            $now = new DateTime('now');
+            foreach ( $files as $file ) {
+                $filename = basename( $file );
+                preg_match( '/wordpress-bottle-(\d{8})\.log/', $filename, $matches );
+                if ( $matches and sizeof( $matches ) == 2 ) {
+                    array_push( $files_array, $file);
+                }
+            }
+            return $files_array;
+        }
+        return false;
     }
 
     // https://stackoverflow.com/questions/6589693/using-pre-tag-to-display-data-in-columns#6589806

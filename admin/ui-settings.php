@@ -51,6 +51,8 @@ class BottleSettingsUI {
             wp_enqueue_style( 'bootstrap-css', plugin_dir_url( __FILE__ ) . '../assets/css/bootstrap.min.css', [], BOTTLE_VERSION );
             wp_enqueue_script( 'bootstrap-js', plugin_dir_url( __FILE__ ) . '../assets/js/bootstrap.bundle.min.js', ['jquery'], BOTTLE_VERSION, ['in_footer' => true] );
 
+            wp_enqueue_script( 'bottle-plotly', plugin_dir_url( __FILE__ ) . 'js/plotly-3.4.0.min.js', ['jquery'], BOTTLE_VERSION, ['in_footer' => true] );
+
             wp_enqueue_style( 'bottle-style', plugin_dir_url( __FILE__ ) . 'css/bottle-admin-style.css', ['bootstrap-css'], BOTTLE_VERSION );
             wp_enqueue_script( 'bottle-ajax', plugin_dir_url( __FILE__ ) . 'js/bottle-ajax.js', ['jquery'], BOTTLE_VERSION, ['in_footer' => true] );
         }
@@ -125,10 +127,150 @@ class BottleSettingsUI {
         $logging_enabled = ($this->options) ? (array_key_exists('logging_enabled', $this->options) ? $this->options['logging_enabled'] : false) : false;
         $requests_enabled = ($this->options) ? (array_key_exists('logging_requests_enabled', $this->options) ? $this->options['logging_requests_enabled'] : false) : false;
 
-        $nonce = wp_create_nonce('bottle_nonce');
+        // get data for the metrics tab
+        if ( $logging_enabled ) {
+            list( $cats, $intervals ) = BottleAdminUtils::get_stats_for_metrics();
+            $hours = array_keys( $intervals );
+        }
 
+        $nonce = wp_create_nonce('bottle_nonce');
         ?>
         <div class="wrap">
+            <?php
+            if ( $logging_enabled and $cats and $intervals and $hours ) {
+            ?>
+            <script type="text/javascript">
+
+                const categories = [
+                    <?php
+                    foreach ($cats as $cat => $count) {
+                        $new = esc_html(str_replace('_', ' ', $cat));
+                        if ($cat != 'PoW_solved') {
+                            echo "'{$new}',";
+                        }
+                    }
+                    ?>
+                ];
+
+                const pow_categories = [
+                    <?php
+                    foreach ($cats as $cat => $count) {
+                        $new = esc_html(str_replace('_', ' ', $cat));
+                        if ($cat == 'PoW_solved') {
+                            echo "'{$new}',";
+                        }
+                    }
+                    ?>
+                ];
+
+                const interval_data = [
+                    <?php
+                    foreach ($hours as $hour) {
+                        $adj = esc_html($intervals[$hour]['adj_date']);
+                        echo "'{$adj}',";
+                    }
+                    ?>
+                ];
+
+                const multi = [
+                    <?php
+                    foreach ($cats as $cat => $count) {
+                        if ($cat != 'PoW_solved') {
+                            echo '[';
+                            foreach ($intervals as $item) {
+                                if (array_key_exists($cat, $item)) {
+                                    $esc = esc_html($item[$cat]);
+                                    echo "{$esc},";
+                                } else {
+                                    echo "0,";
+                                }
+                            }
+                            echo '],';
+                        }
+                    }
+                    ?>
+                ];
+
+                const pow_multi = [
+                    <?php
+                    foreach ($cats as $cat => $count) {
+                        if ($cat == 'PoW_solved') {
+                            echo '[';
+                            foreach ($intervals as $item) {
+                                if (array_key_exists($cat, $item)) {
+                                    $esc = esc_html($item[$cat]);
+                                    echo "{$esc},";
+                                } else {
+                                    echo "0,";
+                                }
+                            }
+                            echo '],';
+                        }
+                    }
+                    ?>
+                ];
+
+                const fierycolors = [
+                    [0, 'rgb(240, 240, 240)'],
+                    [0.1, 'rgb(255, 255, 0)'],
+                    [0.5, 'rgb(255, 0, 0)'],
+                    [1, 'rgb(0, 0, 0)'],
+                ];
+
+                const happycolors = [
+                    [0, 'rgb(228, 228, 228)'],
+                    [1, 'rgb(0, 0, 255)'],
+                ]
+
+                const heatdata = [
+                    {
+                        z: multi,
+                        x: interval_data,
+                        y: categories,
+                        type: 'heatmap',
+                        yaxis: 'y1',
+                        hoverongaps: false,
+                        autocolorscale: false,
+                        colorscale: fierycolors,
+                        colorbar: {len: 1, xanchor: 'right', ypad: 0, xpad: 10},
+                        xgap: 1,
+                        ygap: 1,
+                        hovertemplate:  '<i>Throttle</i>: %{y}<br />' +
+                                        '<b>Qty</b>: %{z}<br />' +
+                                        '<b>Date</b>: %{x}',
+                    },
+                    {
+                        z: pow_multi,
+                        x: interval_data,
+                        y: pow_categories,
+                        type: 'heatmap',
+                        yaxis: 'y2',
+                        hoverongaps: false,
+                        autocolorscale: false,
+                        colorscale: happycolors,
+                        colorbar: {len: 0.5, xanchor: 'left'},
+                        xgap: 1,
+                        ygap: 1,
+                        hovertemplate:  '<i>PoW</i>: %{y}<br />' +
+                                        '<b>Qty</b>: %{z}<br />' +
+                                        '<b>Date</b>: %{x}',
+                    }
+                ];
+
+                const layout = {
+                    xaxis: {domain: [0.02, 0.94]},
+                    yaxis: {domain: [0, 0.75]},
+                    yaxis2: {domain: [0.75, 1.0]},
+                }
+
+                const config = {
+                    responsive: true,
+                }
+                
+            </script>
+            <?php
+            }
+            ?>
 
             <pre style="color: #276d27;">
 ██████╗  ██████╗ ████████╗████████╗██╗     ███████╗
@@ -149,6 +291,9 @@ class BottleSettingsUI {
                 </li>
                 <?php } ?>
                 <?php if ( $logging_enabled ) { ?>
+                <li class="bottle nav-item" role="presentation">
+                    <button class="nav-link" id="metrics-tab" data-bs-toggle="tab" data-bs-target="#metrics" type="button" role="tab" aria-controls="metrics" aria-selected="false"><?php esc_html_e('Metrics', 'bottle') ?></button>
+                </li>
                 <li class="bottle nav-item" role="presentation">
                     <button class="nav-link" id="log-tab" data-bs-toggle="tab" data-bs-target="#log" type="button" role="tab" aria-controls="log" aria-selected="false"><?php esc_html_e('Log', 'bottle') ?></button>
                 </li>
@@ -364,6 +509,21 @@ sub vcl_deliver {
                     ?>
                 </div>
 
+                <div class="tab-pane fade" id="metrics" role="tabpanel" aria-labelledby="metrics-tab">
+                    <h2>
+                        <?php esc_html_e('Throttle Metrics', 'bottle') ?>
+                        <div id="bottle-log-spinner" class="spinner-grow spinner-grow-sm text-secondary ms-auto" style="display: none; margin-bottom: 0.2em;" role="status" aria-hidden="true"></div>
+                    </h2>
+                    <p>
+                        <?php esc_html_e(
+                            "This is a heatmap showing the throttle actions performed by Bottle, grouped hourly."
+                        , 'bottle') ?>
+                    </p>
+                    <div>
+                        <div id="bottle-heatmap"></div>
+                    </div>
+                </div>
+
                 <div class="tab-pane fade" id="log" role="tabpanel" aria-labelledby="log-tab">
                     <h2>
                         <?php esc_html_e('Throttle Log', 'bottle') ?>
@@ -373,7 +533,7 @@ sub vcl_deliver {
                         <?php esc_html_e(
                             "This is a live view of all throttle-related actions taken by Bottle. It is not a view of all requests. An all requests view can be enabled for configuration/debugging purposes by enabling \"Request Logging Enabled.\" The actions logged here are Throttle or proof-of-work (PoW), if enabled."
                         , 'bottle') ?>
-                    </p>                    
+                    </p>
                     <?php
                     $table = new Bottle_Throttle_List();
                     $table->prepare_items();
@@ -388,7 +548,7 @@ sub vcl_deliver {
                     </h2>
                     <p>
                         <?php esc_html_e("This is a live view of all throttled paths (last 1000 throttle log entries).", 'bottle') ?>
-                    </p>                    
+                    </p>
                     <?php
                     $table = new Bottle_Paths_List();
                     $table->prepare_items();
@@ -403,7 +563,7 @@ sub vcl_deliver {
                     </h2>
                     <p>
                         <?php esc_html_e("This is a live view of all throttled IPs (last 1000 throttle log entries).", 'bottle') ?>
-                    </p>                    
+                    </p>
                     <?php
                     $table = new Bottle_IPs_List();
                     $table->prepare_items();

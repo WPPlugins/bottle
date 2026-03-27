@@ -4,7 +4,7 @@
  * Plugin Name:       Bottle
  * Plugin URI:        https://www.tecture.com
  * Description:       A simple bot throttling plugin
- * Version:           0.2.3
+ * Version:           0.2.4
  * Author:            benrowland
  * Author URI:        https://www.tecture.com
  * License:           GPLv3 or later
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die;
 }
 
-define('BOTTLE_VERSION', '0.2.3');
+define('BOTTLE_VERSION', '0.2.4');
 define('BOTTLE_PLUGIN_FILE', __FILE__);
 define('BOTTLE_PLUGIN_ABSPATH', dirname( BOTTLE_PLUGIN_FILE ));
 define('BOTTLE_PLUGIN_BASE', plugin_basename( BOTTLE_PLUGIN_FILE ));
@@ -28,8 +28,12 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/bottle-utils.php'; // also 
 require plugin_dir_path( __FILE__ ) . 'admin/class-settings.php';
 require plugin_dir_path( __FILE__ ) . 'admin/bottle-cron.php';
 
-if ( is_admin() ) {	
+if ( is_admin() or wp_doing_cron() ) {
+	// cron needs admin utils for building sidecars
 	require plugin_dir_path( __FILE__ ) . 'admin/bottle-admin-utils.php';
+}
+
+if ( is_admin() ) {	
     require plugin_dir_path( __FILE__ ) . 'admin/ui-settings.php';
     new BottleSettingsUI();
 }
@@ -127,7 +131,8 @@ class Bottle {
 					BottleUtils::debug_log('update runner ' . $last_plugin_version . ' -> ' . $installed_plugin_version );
 
 					// save new plugin-version in DB.
-					update_option( 'bottle_plugin_version', $installed_plugin_version );
+					// adding false to prevent autoload, which possibly fixes options caching problem
+					update_option( 'bottle_plugin_version', $installed_plugin_version, false ); // don't allow autoload
 				}
 		}
 	}

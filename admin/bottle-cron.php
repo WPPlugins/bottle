@@ -43,5 +43,14 @@ class BottleCron {
     public function callback_cron() {
         BottleUtils::debug_log('cron action called');
         BottleUtils::cleanup_logs();
+
+        $files = BottleAdminUtils::get_log_files();
+        $time = time();
+        foreach ($files as $file) {
+            BottleUtils::debug_log('building sidecar for ' . $file);
+            BottleAdminUtils::build_log_sidecar($file);
+        }
+        $elapsed = time() - $time;
+        BottleUtils::debug_log('elapsed time ' . $elapsed);
     }
 }

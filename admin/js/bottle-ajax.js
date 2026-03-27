@@ -96,6 +96,11 @@ function refresh_log() {
         case 'ips-tab':
             do_ajax('ips');
             break;
+        case 'metrics-tab':
+            if (typeof heatdata !== 'undefined') {
+                Plotly.newPlot('bottle-heatmap', heatdata, layout, config);
+            }
+            break;
 
     }
 }
