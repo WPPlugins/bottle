@@ -1,8 +1,0 @@
-{
-    "config": {
-        "optimize-autoloader": true
-    },
-    "require": {
-        "adhocore/jwt": "^1.1"
-    }
-}
