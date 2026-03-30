@@ -179,7 +179,15 @@ class BottleAdminUtils {
     private static function sidecar_path_from_log_path( $file ) {
         preg_match( '/wordpress-bottle-(\d{8})\.log/', $file, $matches );
         if ( $matches and sizeof($matches) == 2 ) {
-            $path = BottleUtils::get_settings_path() . '/wordpress-bottle-' . $matches[1] . '.php';
+
+            $base = '';
+            if ( defined('BOTTLE_LOGGING_PATH') and BOTTLE_LOGGING_PATH != '' ) {
+                $base = BOTTLE_LOGGING_PATH;
+            } else {
+                $base = BottleUtils::get_settings_path();
+            }
+
+            $path = $base . '/wordpress-bottle-' . $matches[1] . '.php';
             return $path;
         }
         return false;
@@ -224,12 +232,12 @@ class BottleAdminUtils {
             $lines = $out['lines'];
 
             // start with existing sidecar and pick up where we left off
-            $result = self::process_data_for_sidecar( self::log_to_array($lines), $obj['categories'], $obj['intervals'] );
+            $result = self::process_data_for_sidecar( $lines, $obj['categories'], $obj['intervals'] );
             $result['line_number'] = $out['count'];
         } else {
             $out = self::read_file_from_line( $file, 1, BOTTLE_MAX_LINES_TO_PROCESS );
             $lines = $out['lines'];
-            $result = self::process_data_for_sidecar( self::log_to_array($lines) );
+            $result = self::process_data_for_sidecar( $lines );
             $result['line_number'] = $out['count'];
         }
 
@@ -239,18 +247,20 @@ class BottleAdminUtils {
     }
 
     /**
-     * processes array of logfile entries, exploded as arrays.
+     * processes array of logfile entry lines
      * log file entries are stored in format:
      * date|IP|reason|path
+     * For efficiency, this will explode lines individually.
      */
     private static function process_data_for_sidecar( $data, $categories = [], $intervals_array = [], $increment = 'hour' ) {
 
-        if ( ! is_array($data) ) {
+        if ( ! is_array($data) and sizeof($data) > 0 ) {
             return false;
         }
 
         // calculate the overall total categories of throttle reasons logged
-        foreach ( $data as $item ) {
+        foreach ( $data as $line ) {
+            $item = explode('|', $line);
             $cat = $item[2]; // reason in position 3
             if ( array_key_exists($cat, $categories ) ) {
                 $categories[$cat] = $categories[$cat] + 1;
@@ -261,7 +271,8 @@ class BottleAdminUtils {
         arsort($categories);
 
         // pick a date in the log
-        $a_date = new DateTime($data[0][0]);
+        $item = explode('|', $data[0]);
+        $a_date = new DateTime($item[0]);
 
         $first_dt = new DateTime( $a_date->format('Y-m-d 00:00') );
         $last_dt = new DateTime( $a_date->format('Y-m-d 23:59') );
@@ -313,7 +324,8 @@ class BottleAdminUtils {
         }
 
         // process all of the log items
-        foreach ( $data as $item ) {
+        foreach ( $data as $line ) {
+            $item = explode('|', $line);
             $date = DateTime::createFromFormat('Y-m-d H:i:s', $item[0]);
             
             $key = $date->format($interval_format) . $interval_append;
@@ -363,7 +375,6 @@ class BottleAdminUtils {
                 $base = BottleUtils::get_settings_path();
             }
             $files = glob( $base . '/wordpress-bottle-*.log' );
-            $now = new DateTime('now');
             foreach ( $files as $file ) {
                 $filename = basename( $file );
                 preg_match( '/wordpress-bottle-(\d{8})\.log/', $filename, $matches );

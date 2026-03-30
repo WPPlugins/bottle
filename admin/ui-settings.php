@@ -130,6 +130,16 @@ class BottleSettingsUI {
         // get data for the metrics tab
         if ( $logging_enabled ) {
             list( $cats, $intervals ) = BottleAdminUtils::get_stats_for_metrics();
+
+            $now = new DateTime('now');
+            $now_format = $now->format('Y-m-d h') . ':00';
+
+            // remove any future elements so we don't plot a big blank space
+            $located = array_search( $now_format, array_keys( $intervals ) );
+            if ( $located ) {
+                $removed = array_splice( $intervals, $located + 1 );
+            }
+
             $hours = array_keys( $intervals );
         }
 
@@ -238,7 +248,12 @@ class BottleSettingsUI {
                         hovertemplate:  '<i>Throttle</i>: %{y}<br />' +
                                         '<b>Qty</b>: %{z}<br />' +
                                         '<b>Date</b>: %{x}',
+                        name: '',
                     },
+                    <?php
+                    // hide pow chart if unused
+                    if ( array_search( 'PoW_solved', array_keys($cats) ) ) {
+                    ?>
                     {
                         z: pow_multi,
                         x: interval_data,
@@ -254,7 +269,12 @@ class BottleSettingsUI {
                         hovertemplate:  '<i>PoW</i>: %{y}<br />' +
                                         '<b>Qty</b>: %{z}<br />' +
                                         '<b>Date</b>: %{x}',
+                        name: '',
                     }
+                    <?php
+                    }
+                    ?>
+
                 ];
 
                 const layout = {

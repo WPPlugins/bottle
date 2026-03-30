@@ -1,0 +1,100 @@
+<?php
+defined( 'ABSPATH' ) or die( 'Error' );
+
+require_once plugin_dir_path( __FILE__ ) . '../vendor/autoload.php';
+
+use Ahc\Jwt\JWT;
+
+class BottleSessionJWT {
+    
+    private $jwt;
+    private $payload = [];
+    private $prefix = '_bottle';
+
+    public function __construct() {
+
+        // Instantiate with key, algo, maxAge and leeway.
+        $key = 'b0ttl3-fa11b&c*!';
+        if (defined('BOTTLE_POW_KEY')) {
+            $key = BOTTLE_POW_KEY;
+        }
+        $this->jwt = new JWT($key, 'HS256', 3600, 10);
+
+    }
+
+    public function instantiate_existing_session() {
+        $existing_token = (isset($_COOKIE["{$this->prefix}_token"])) ? sanitize_text_field(wp_unslash($_COOKIE["{$this->prefix}_token"])) : false;
+        if ( $existing_token and $this->decode_jwt( $existing_token )) {
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+    public function create_new_session() {
+        // not a true unique id, but hopefully good enough
+        $uuid = uniqid('', true);
+        $this->set_session_var( 'session_id', $uuid );
+        return $uuid;
+    }
+
+    public function set_session_var( $key, $val ) {
+        $this->payload[$key] = $val;
+    }
+
+    public function get_session_var( $key ) {
+        if ( array_key_exists( $key, $this->payload ) ) {
+            return $this->payload[$key];
+        }
+        return false;
+    }
+
+    public function unset_session_var( $key ) {
+        if ( array_key_exists( $key, $this->payload ) ) {
+            unset( $this->payload[$key]);
+            return true;
+        }
+        return false;
+    }
+
+	public function persist_session() {
+        if ( ! headers_sent() ) {
+            BottleUtils::debug_log('persisting session');
+            foreach ( $this->payload as $key => $val ) {
+                BottleUtils::debug_log( sprintf( '   %s => %s', $key, $val ) );
+            }
+            $token = $this->create_jwt();
+            setcookie("{$this->prefix}_token", $token, time() + 86400, "/"); // 86400 = 1 day
+        } else {
+            // if something started output before us, prevent improper output
+            BottleUtils::debug_log('###### error persisting session: headers already sent ######');
+            /*foreach (headers_list() as $header) {
+                BottleUtils::debug_log('header: ' . $header);
+            }*/
+        }
+
+        // FAKE the php session to bust cache - experimental
+        // possibly a feature that could be added if someone can't
+        // figure out the varnish vcl modifications.
+        //setcookie("PHPSESSID", 'bust-varnish', time() + (86400 * 30), "/"); // 86400 = 1 day
+	}
+
+    /** Internal to JWT session only **/
+
+    private function create_jwt() {
+
+        $token = $this->jwt->encode( $this->payload );
+        return $token;
+    }
+
+    private function decode_jwt( $token ) {
+        
+        try {
+            $decoded_payload = $this->jwt->decode($token);
+            $this->payload = $decoded_payload;
+        } catch( Ahc\Jwt\JWTException $ex ) {
+            $decoded_payload = false;
+        }
+        return $decoded_payload;
+    }
+}
