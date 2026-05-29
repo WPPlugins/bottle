@@ -17,6 +17,41 @@ class BottleUtils {
 		}
 	}
 
+    /**
+     * increment will ignore the new value when object cache is being used,
+     * since the object cache supports an increment function.
+     */
+    public static function count_increment( $key, $new_value, $expire ) {
+        if ( wp_using_ext_object_cache() ) {
+            // todo return $r; refactor
+            $r = wp_cache_incr( $key );
+        } else {
+            set_transient( $key, $new_value, $expire );
+        }
+    }
+
+    /**
+     * get will pull either from persistent object cache or transient
+     */
+    public static function count_get( $key ) {
+        if ( wp_using_ext_object_cache() ) {
+            return wp_cache_get( $key );
+        } else {
+            return get_transient( $key );
+        }
+    }
+
+    /**
+     * reset will ignore the new value
+     */
+    public static function count_reset( $key, $new_value, $expire ) {
+        if ( wp_using_ext_object_cache() ) {
+            wp_cache_set( $key, 1, '', $expire ); // group is empty
+        } else {
+            set_transient( $key, 1, $expire );
+        }
+    }
+
 	public static function mem_convert($size)
 	{
 		$unit= ['b','kb','mb','gb','tb','pb'];

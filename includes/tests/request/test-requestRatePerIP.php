@@ -38,7 +38,7 @@ class BottleTestRequestPerIPRequestRate extends BottleTestRequestPre404 {
             $remaining = 0;
             $elapsed = 0;
 
-            $count = get_transient( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->ip}" );
+            $count = BottleUtils::count_get( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->ip}" );
             $start = get_transient( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->ip}_measurement" );
 
             $remaining = (intval($start) + $this->pipeline->rate_per_ip_measurement_window) - time();
@@ -47,7 +47,7 @@ class BottleTestRequestPerIPRequestRate extends BottleTestRequestPre404 {
             if ($count and $remaining > 0) {
 
                 $count = intval($count) + 1;				
-                set_transient( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->ip}", $count, $this->pipeline->rate_per_ip_measurement_window );
+                BottleUtils::count_increment( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->ip}", $count, $this->pipeline->rate_per_ip_measurement_window );
 
                 // perform rate measurement calculation                
                 $elapsed = time() - $time;
@@ -79,7 +79,7 @@ class BottleTestRequestPerIPRequestRate extends BottleTestRequestPre404 {
             } else {
                 // start
                 $count = 1;
-                set_transient( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->ip}", $count, $this->pipeline->notfound_measurement_window );
+                BottleUtils::count_reset( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->ip}", $count, $this->pipeline->notfound_measurement_window );
                 set_transient( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->ip}_measurement", time(), $this->pipeline->notfound_measurement_window );
             }
 

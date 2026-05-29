@@ -54,11 +54,11 @@ class BottleTestStatic404 extends BottleTestRequestPost404 {
                     
                     BottleUtils::debug_log( 'counting this 404');
 
-                    $obj = get_transient( "{$this->pipeline->prefix}_ip_404_{$this->pipeline->ip}" );
+                    $obj = BottleUtils::count_get( "{$this->pipeline->prefix}_ip_404_{$this->pipeline->ip}" );
                     if ($obj) {
 
                         $obj = intval($obj) + 1;				
-                        set_transient( "{$this->pipeline->prefix}_ip_404_{$this->pipeline->ip}", $obj, $this->pipeline->notfound_measurement_window );
+                        BottleUtils::count_increment( "{$this->pipeline->prefix}_ip_404_{$this->pipeline->ip}", $obj, $this->pipeline->notfound_measurement_window );
 
                         if (intval($obj) > $this->pipeline->notfound_per_ip) {
                             
@@ -89,7 +89,7 @@ class BottleTestStatic404 extends BottleTestRequestPost404 {
                     } else {
                         // start
                         $obj = 1;
-                        set_transient( "{$this->pipeline->prefix}_ip_404_{$this->pipeline->ip}", $obj, $this->pipeline->notfound_measurement_window );
+                        BottleUtils::count_reset( "{$this->pipeline->prefix}_ip_404_{$this->pipeline->ip}", $obj, $this->pipeline->notfound_measurement_window );
                     }
                 } else {
                     BottleUtils::debug_log( 'ignoring this 404');

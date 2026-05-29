@@ -3,8 +3,8 @@ Contributors:           benrowland
 Author URI:             https://www.tecture.com
 Requires at least:      6.7
 Requires PHP:           7.4
-Tested up to:           6.9
-Stable tag:             0.2.6
+Tested up to:           7.0
+Stable tag:             0.2.7
 License:                GPLv3 or later
 License URI:            https://www.gnu.org/licenses/gpl-3.0.html
 Tags:                   bot, security, firewall, throttle
@@ -39,7 +39,7 @@ Overall, Bottle is a set of tools designed to reduce server load with minimal di
 
 Install and activate the plugin. It will create a mu-plugin automatically.
 
-**Important:** We recommend the use of an object cache such as Redis because Bottle uses transients as one method of measuring bot activity. The use of Redis dramatically improves the performance of the `get_transient` and `set_transient` functions, and not using it will reduce the performance of Bottle.
+**Important:** We recommend the use of a persistent object cache such as Redis because Bottle uses cache/transients as a method of measuring bot activity. When a persistent object cache is available, Bottle will use its `wp_cache_incr` method. Otherwise, Bottle will fall back to use `get_transient` and `set_transient` functions, which reduces its performance.
 
 After installation, all Bottle settings are initially disabled. Go to Settings -> Bottle Settings and configure the plugin as desired.
 
@@ -81,6 +81,9 @@ Today, we run it on all of our sites. We find it protects them while minimizing 
 14. The Proof-of-Work presented to throttled clients.
 
 == Changelog ==
+
+= 0.2.7 =
+* Improved support for object caching by using wp_cache_incr method to increment counters
 
 = 0.2.6 =
 * Heatmap improvements and minor bug fixes / cleanup

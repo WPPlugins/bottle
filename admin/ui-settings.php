@@ -106,7 +106,7 @@ class BottleSettingsUI {
      * to the string after the fact
      */
     private function format_tags($string) {
-        $pattern = '/get_transient|set_transient|REMOTE_ADDR|HTTP_X_FORWARDED_FOR/';
+        $pattern = '/get_transient|set_transient|wp_cache_incr|REMOTE_ADDR|HTTP_X_FORWARDED_FOR/';
         return preg_replace_callback($pattern, function($match) {
             return '<code>' . $match[0] . '</code>';
         }, $string);
@@ -126,6 +126,8 @@ class BottleSettingsUI {
 
         $logging_enabled = ($this->options) ? (array_key_exists('logging_enabled', $this->options) ? $this->options['logging_enabled'] : false) : false;
         $requests_enabled = ($this->options) ? (array_key_exists('logging_requests_enabled', $this->options) ? $this->options['logging_requests_enabled'] : false) : false;
+
+        $object_cache_enabled = wp_using_ext_object_cache();
 
         // get data for the metrics tab
         if ( $logging_enabled ) {
@@ -338,7 +340,7 @@ class BottleSettingsUI {
                     <div>
                         <p>
                             <?php echo $this->format_tags( esc_html__(
-                                "Bottle is a bot throttle that can help protect WordPress sites from attacks. Bottle uses a JWT-based session as one measure of bot activity, and uses transients to track other activity. Please use it alongside a memory cache such as Redis, as get_transient and set_transient otherwise make database calls and will slow down processing. Bottle is not a firewall and will not block or sanitize malicious attacks. However, since such attacks are typically performed in large quantities, Bottle can be effective at slowing such attacks. All Bottle throttles are temporary and are released after their respective measurement time windows."
+                                "Bottle is a bot throttle that can help protect WordPress sites from attacks. Bottle uses a JWT-based session as one measure of bot activity, and uses cache/transients to track other activity. When a persistent object cache is available, Bottle will use its wp_cache_incr method. Otherwise, Bottle will fall back to use get_transient and set_transient functions, which reduces its performance. Bottle is not a firewall and will not block or sanitize malicious attacks. However, since such attacks are typically performed in large quantities, Bottle can be effective at slowing them. All Bottle throttles are temporary and are released after their respective measurement time windows."
                             , 'bottle')) ?>
                         </p>
                     </div>
@@ -364,6 +366,20 @@ class BottleSettingsUI {
                             <?php echo $this->format_tags( esc_html__(
                                 "The client IP address is displayed to make sure Bottle can appropriately perform its measurement on the correct IP. When a website is configured behind a proxy, Bottle relies on both REMOTE_ADDR and HTTP_X_FORWARDED_FOR to identify a connecting client's IP address. If this IP address is blank or incorrect, do not enable Bottle, and please review your site's configuration. Bottle does not rely solely on HTTP_X_FORWARDED_FOR because it can be easily spoofed."
                             , 'bottle')) ?>
+                        </p>
+                        <p>
+                            <?php esc_html_e('Object Cache:', 'bottle') ?>
+                            <?php if ( $object_cache_enabled ) { ?>
+                                <span style="color: green;">
+                                    <?php esc_html_e('Enabled', 'bottle'); ?>
+                                </span>
+                            <?php } else { ?>
+                                <span style="color: darkorange;">
+                                    <?php esc_html_e('Disabled', 'bottle'); ?>
+                                </span>
+                                <br />
+                                <?php esc_html_e('Important: an object cache such as Redis is recommended for performance.', 'bottle'); ?>
+                            <?php } ?>
                         </p>
                     </div>
                     <br />
@@ -497,7 +513,6 @@ sub vcl_deliver {
     unset resp.http.x-host;    
 }
 </pre>
-                        </p>
                     </div>
                 </div>
 
