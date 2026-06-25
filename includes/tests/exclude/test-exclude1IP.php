@@ -24,9 +24,9 @@ class BottleTestExcludeIP extends BottleTestExcludeBase {
     public function run() : BottleTestResult {
 
 		if ( $this->should_run() ) {
-			preg_match('/(' . $this->pipeline->exclude_ips_list . ')/', $this->pipeline->ip, $matches, PREG_OFFSET_CAPTURE);
+			preg_match('/(' . $this->pipeline->exclude_ips_list . ')/', $this->pipeline->req->ip, $matches, PREG_OFFSET_CAPTURE);
 			if ( $matches ) {
-				BottleUtils::debug_log( '=========== skipping bottle (exclude IP) ===========> ' . $this->pipeline->ip );
+				BottleUtils::debug_log( '=========== skipping bottle (exclude IP) ===========> ' . $this->pipeline->req->ip );
                 $this->result->result = BOTTLE_RESULT_EXCLUDE;
                 $this->result->run_status = BOTTLE_RUN_COMPLETE;
                 $this->pipeline->skip_the_rest = true;

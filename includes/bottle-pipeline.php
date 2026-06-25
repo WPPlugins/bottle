@@ -14,6 +14,7 @@ defined( 'BOTTLE_POW_DIFFICULTY' ) or define( 'BOTTLE_POW_DIFFICULTY', 5 ); // l
 
 require 'bottle-session-jwt.php';
 require 'bottle-utils.php';
+require_once 'bottle-bot.php';
 
 if (file_exists(BottleUtils::get_settings_path() . '/bottle_settings.php')) {
 	include_once BottleUtils::get_settings_path() . '/bottle_settings.php';
@@ -27,10 +28,10 @@ require 'bottle-pow.php';
 
 require 'tests/test-base.php';
 
-//require 'tests/exclude/test-exclude0Localhost.php';
 require 'tests/exclude/test-exclude1IP.php';
 require 'tests/exclude/test-exclude2URL.php';
 require 'tests/exclude/test-excludeAuthenticated.php';
+require 'tests/exclude/test-excludeInfrastructure.php';
 
 require 'tests/session/test-session0perIP.php';
 require 'tests/session/test-session1requestRate.php';
@@ -38,24 +39,27 @@ require 'tests/session/test-session2overall.php';
 
 require 'tests/request/test-static404.php';
 require 'tests/request/test-requestRatePerIP.php';
+require 'tests/request/test-requestRatePerBot.php';
 
-$bottle_is_user = BottleUtils::is_logged_in();
-if( 
+// initialize basic information about the request: ip address, path, bot, etc.
+$bottle_request = new BottleRequest();
+$bottle_request->init();
+
+if ( 
 	/* if this is a public website non-ajax request */
-	( ! wp_doing_ajax() and ! is_admin() and ! wp_doing_cron() )
+	( ! $bottle_request->is_ajax and ! $bottle_request->is_admin and ! $bottle_request->is_cron )
 	or
 	/* or a non-authenticated ajax request - such as someone spamming /wp-admin/admin-ajax.php */
-	( wp_doing_ajax() and is_admin() and ! $bottle_is_user )
+	( $bottle_request->is_ajax and $bottle_request->is_admin and ! $bottle_request->is_logged_in )
  ) {
 	try {
-		new BottlePipeline();
+		new BottlePipeline( $bottle_request );
 	} catch (Exception $ex) {
 		BottleUtils::debug_log( '!!! error starting bottle !!!' );
 	}
 } else {
 	if ( ! defined('BOTTLE_DEBUG_LOGGING_ENABLED') or BOTTLE_DEBUG_LOGGING_ENABLED ) {
-		$bottle_skip_url = array_key_exists('REQUEST_URI', $_SERVER) ? sanitize_url(wp_unslash($_SERVER['REQUEST_URI'])) : '';
-		BottleUtils::debug_log( '=========== skipping bottle =========> ' . $bottle_skip_url . ($bottle_is_user ? sprintf(' user: %s', $bottle_is_user) : '') );
+		BottleUtils::debug_log( '=========== skipping bottle =========> ' . $bottle_request->url . ($bottle_request->is_logged_in ? sprintf(' user: %s', $bottle_request->logged_in_username) : '') );
 	}
 }
 
@@ -63,11 +67,10 @@ class BottlePipeline {
 
 	public $prefix = '_bottle';
 
-	public $ip;
-	public $req_url;
-	public $req_path;
+	public BottleRequest $req;
+
 	public $session_id;
-	public $session;
+	public BottleSessionJWT $session;
 
 	// throttle when 404s for a given IP exceed a specified threshold within a measurement window (for a specified uri)
 	public $notfound_enabled = 					false;
@@ -76,9 +79,16 @@ class BottlePipeline {
     public $notfound_uri_list =                	false; //'.gif|.jpg|.png|.css|.php';
 
 	// request rate on a per-IP basis
-	public $rate_per_ip_enabled =				false;
-	public $rate_per_ip_measurement_window = 	false;
-	public $rate_per_ip_throttle_request_limit = false;
+	public $rate_per_ip_enabled =					false;
+	public $rate_per_ip_measurement_window = 		false;
+	public $rate_per_ip_throttle_request_limit = 	false;
+
+	// throttle limit for bots (based on user agent)
+	// verified bot rate based on user agent report + IP address verification
+	public $rate_per_bot_enabled = 							false;
+	public $rate_per_bot_measurement_window =				false;
+	public $rate_per_bot_throttle_request_limit = 			false;
+	public $rate_per_bot_verified_throttle_request_limit = 	false;
 
 	// throttle limit window for the overall throttle
 	public $overall_enabled =					false;
@@ -109,6 +119,7 @@ class BottlePipeline {
 	public $exclude_uri_list = 					false; // begins with
 	public $exclude_uri_list_contains =			false;
 	public $exclude_ips_list = 					false;
+	public $exclude_infrastructure =			false;
 
 	// Logging
 	public $logging_enabled = 					false;
@@ -122,6 +133,7 @@ class BottlePipeline {
 
 	// Track the pipeline process
 	public $skip_the_rest;
+	private $skip_session_tests; // session tests use cookies, so use this to track when we want to use the rest of bottle without writing cookies
 	private $is_finished;
 
 	public $pipeline_exclude_results;
@@ -142,6 +154,12 @@ class BottlePipeline {
 		$this->rate_per_ip_enabled =				BottleUtils::safe_const('BOTTLE_RATE_PER_IP_ENABLED');
 		$this->rate_per_ip_measurement_window = 	BottleUtils::safe_const('BOTTLE_RATE_PER_IP_MEASUREMENT_TIME_SECONDS');
 		$this->rate_per_ip_throttle_request_limit = BottleUtils::safe_const('BOTTLE_RATE_PER_IP_REQUESTS_COUNT');
+
+		// throttle limit for bots
+		$this->rate_per_bot_enabled = 							BottleUtils::safe_const('BOTTLE_RATE_PER_BOT_ENABLED');
+		$this->rate_per_bot_measurement_window = 				BottleUtils::safe_const('BOTTLE_RATE_PER_BOT_MEASUREMENT_TIME_SECONDS');
+		$this->rate_per_bot_throttle_request_limit = 			BottleUtils::safe_const('BOTTLE_RATE_PER_BOT_REQUESTS_COUNT');
+		$this->rate_per_bot_verified_throttle_request_limit = 	BottleUtils::safe_const('BOTTLE_RATE_PER_BOT_VERIFIED_REQUESTS_COUNT');
 
 		// throttle limit window for the overall throttle
 		$this->overall_enabled =					BottleUtils::safe_const('BOTTLE_OVERALL_MATCHING_ENABLED');
@@ -172,6 +190,7 @@ class BottlePipeline {
 		$this->exclude_uri_list = 					BottleUtils::safe_const('BOTTLE_EXCLUDE_MATCHING_URLS'); // begins with
 		$this->exclude_uri_list_contains =			BottleUtils::safe_const('BOTTLE_EXCLUDE_MATCHING_URLS_CONTAINS');
 		$this->exclude_ips_list = 					BottleUtils::safe_const('BOTTLE_EXCLUDE_MATCHING_IPS');
+		$this->exclude_infrastructure =				BottleUtils::safe_const('BOTTLE_EXCLUDE_INFRASTRUCTURE');
 
 		// Logging
 		$this->logging_enabled = 					BottleUtils::safe_const('BOTTLE_LOGGING_ENABLED');
@@ -180,7 +199,9 @@ class BottlePipeline {
 		$this->logging_keep_days = 					BottleUtils::safe_const('BOTTLE_LOGGING_KEEP_DAYS');
 	}
 
-	public function __construct() {
+	public function __construct( BottleRequest $request) {
+
+		$this->req = $request;
 
 		// used to determine if we need to exit the pipeline. Some plugins might block template_redirect
 		// from happening, so this is a backstop in the destructor.
@@ -200,39 +221,58 @@ class BottlePipeline {
 		$this->start = microtime(true);
 		$this->start_memory = memory_get_usage();
 
-		$this->ip = BottleUtils::get_the_user_ip();
-		if ($this->ip == '') {
-			return; // exit for localhost
-		}
-
-		$this->req_url = home_url(array_key_exists('REQUEST_URI', $_SERVER) ? sanitize_url(wp_unslash($_SERVER['REQUEST_URI'])) : '');
-
-		$this->req_path = wp_parse_url( $this->req_url, PHP_URL_PATH );
-
-		BottleUtils::debug_log( '=========== running bottle ----------> ' . $this->req_path . ' ip: ' . $this->ip );
-
 		/* ---- perform tests to check for early exit ---- */
 
+		// exit for localhost
+		if ($this->req->ip == '') {
+			return;
+		}
+
+		// look for special cases to skip
+		preg_match('/^\/(wp-login.php)/', $this->req->path, $matches, PREG_OFFSET_CAPTURE);
+		if ( $matches ) {
+			// are we performing postpass action on wp-login.php?
+			// we didn't want to blanket exclude wp-login.php due to its frequent attack
+			preg_match('/(action=postpass)/', $this->req->query, $query_matches, PREG_OFFSET_CAPTURE);
+			if ( $query_matches ) {
+				BottleUtils::debug_log( 'xxxxxxx skipping login POSTPASS xxxxxxx' );
+				// skip cookies
+				// skip pow
+				$this->skip_session_tests = true;
+				// alternative is to return
+			}
+		}
+
+		BottleUtils::debug_log( '=========== running bottle ----------> ' . $this->req->path . ' ip: ' . $this->req->ip . ' ua: ' . $this->req->user_agent . ' token: ' . $this->req->agent_token );
+
+		// check built-in exclude conditions
 		$exclude_tests = BottleUtils::get_all_classes_of_type('BottleTestExcludeBase');
 		$this->run_tests( $exclude_tests );
 
 		/* ---- end early early exit checks ---- */
 
-		$this->init_session();
+		if ( ! $this->skip_session_tests ) {
+			$this->init_session();
+		}
 
 		/* ---- perform PoW if enabled ---- */
-		if ( $this->pow_enabled and $this->pow_session_timeout ) {
-			preg_match('/^\/(bottle-debug-pow)(.*)/', $this->req_path, $matches, PREG_OFFSET_CAPTURE);
+		if ( 
+			! $this->req->is_bot and 			// never offer PoW to bots
+			  $this->pow_enabled and 			// make sure PoW setting is enabled
+			  $this->pow_session_timeout and 	// ...and timeout is configured
+			! $this->skip_session_tests 		// skip PoW when we need to skip session-based tests, such as for wp-login.php postpass action
+		) {
+			preg_match('/^\/(bottle-debug-pow)(.*)/', $this->req->path, $matches, PREG_OFFSET_CAPTURE);
 			if ( $matches ) {
 				BottleUtils::debug_log('debug screen');
 				$pow = new BottlePow( $this );
-				$pow->verify_pow( $this->session_id, $this->ip, $this->pow_difficulty );
+				$pow->verify_pow( $this->pow_difficulty );
 				$this->exit_pipeline_with_pow( $pow, false );
 				exit();
 			}
 
 			$pow = new BottlePow( $this );
-			if ( $pow->verify_pow( $this->session_id, $this->ip, $this->pow_difficulty ) ) {
+			if ( $pow->verify_pow( $this->pow_difficulty ) ) {
 				BottleUtils::debug_log('pipeline pow verified');
 				$this->exit_pipeline_clean();
 				return;
@@ -240,8 +280,10 @@ class BottlePipeline {
 		}
 		/* ---- end PoW check ---- */
 
-		$session_tests = BottleUtils::get_all_classes_of_type('BottleTestSessionBase');
-		$this->run_tests( $session_tests );
+		if ( ! $this->skip_session_tests ) {
+			$session_tests = BottleUtils::get_all_classes_of_type('BottleTestSessionBase');
+			$this->run_tests( $session_tests );
+		}
 
 		$request_tests = BottleUtils::get_all_classes_of_type('BottleTestRequestPre404');
 		$this->run_tests( $request_tests );
@@ -263,7 +305,6 @@ class BottlePipeline {
     public function do_http_test() {
 
 		$request_tests = BottleUtils::get_all_classes_of_type('BottleTestRequestPost404');
-
 		$this->run_tests( $request_tests );
 
 		foreach ($this->pipeline_request_results as $r) {
@@ -309,21 +350,24 @@ class BottlePipeline {
 
 	private function process_result( BottleTestResult $result ) {
 
-		if ( $this->pow_enabled and $this->pow_session_timeout ) {
+		// don't display the PoW for any request that identifies as a bot.
+		// Instead, we'll always return 429 for bots that trigger a throttle, which is probably more helpful to them
+		// to adjust their behavior than receiving a PoW page.
+		if ( ! $this->req->is_bot and $this->pow_enabled and $this->pow_session_timeout ) {
 
 			if ( $result->result == BOTTLE_RESULT_THROTTLE or $result->result == BOTTLE_RESULT_BLOCK ) {
 				$pow = new BottlePow( $this );
 				if ( ! $pow->has_pow_cookie_to_check() ) {
 					//http_response_code(429); // this caused performance problem
-					BottleUtils::log( $this->ip, $result->reason, $result->uri );
+					BottleUtils::log( $this->req->ip, $result->reason, $result->uri );
 					$this->exit_pipeline_with_pow( $pow );
 					exit();
-				} else if ( $pow->verify_pow( $this->session_id, $this->ip, $this->pow_difficulty )) {
+				} else if ( $pow->verify_pow( $this->pow_difficulty )) {
 					// override if the pow is confirmed and let the human pass
-					BottleUtils::debug_log(' --->>> bottle humanity permitted <<<--- ' . $this->ip . ' ' . $this->session_id . ' ' . $this->req_path);
+					BottleUtils::debug_log(' --->>> bottle humanity permitted <<<--- ' . $this->req->ip . ' ' . $this->session_id . ' ' . $this->req->path);
 				} else {
 					//http_response_code(429); // this caused performance problem
-					BottleUtils::log( $this->ip, $result->reason, $result->uri );
+					BottleUtils::log( $this->req->ip, $result->reason, $result->uri );
 					$this->exit_pipeline_with_pow( $pow );
 					exit();
 				}
@@ -331,11 +375,11 @@ class BottlePipeline {
 		}
 
 		if ( $result->result == BOTTLE_RESULT_THROTTLE ) {
-			BottleUtils::log( $this->ip, $result->reason, $result->uri );
+			BottleUtils::log( $this->req->ip, $result->reason, $result->uri );
 			$this->exit_pipeline_with_throttle( $result->message );
 			exit();
 		} else if ( $result->result == BOTTLE_RESULT_BLOCK ) {
-			BottleUtils::log( $this->ip, $result->reason, $result->uri );
+			BottleUtils::log( $this->req->ip, $result->reason, $result->uri );
 			$this->exit_pipeline_abrupt();
 			exit();
 		} else {
@@ -346,27 +390,43 @@ class BottlePipeline {
 		return true;
 	}
 
+	///////////////////////////////////////////////
+	/////////////// friendly exists ///////////////
+	///////////////////////////////////////////////
+
 	public function exit_pipeline_no_persist() {
 		$this->finish();
+		return; // <------ let all of wordpress load
 	}
 
 	// clean exit allows wordpress ordinary processing to continue
 	public function exit_pipeline_clean() {
 		// the cron exits before session is created
-		if ( ! $this->session ) {
+		if ( ! isset($this->session) ) {
 			return;
 		}
 		$this->session->persist_session();
 		$this->finish();
+		return; // <------ let all of wordpress load
 	}
 
-	// other exits abort processing and full wordpress load, which is what saves cpu and allows us to handle higher traffic volume
+	public function exit_pipeline_with_skip() {
+		$this->finish();
+		return; // <------ let all of big, bad wordpress load, baby!
+	}
+
+	//////////////////////////////////////////////
+	/////////////// aborted exists ///////////////
+	//////////////////////////////////////////////
+
+	// aborted exits abort processing and full wordpress load, which 
+	// is what saves cpu and allows us to handle higher traffic volume
 
 	// present the PoW page:
 	public function exit_pipeline_with_pow( $pow, $auto = true ) {
 		$data = $pow->try_to_reset_pow_data();
 		$this->session->persist_session();
-		$pow->write_page( $this->session_id, $this->req_url, $auto );
+		$pow->write_page( $auto );
 
 		/**
 		 * note that record_pow with throttle:true will display the overall action in the requests log as "Throttle".
@@ -403,11 +463,6 @@ class BottlePipeline {
 		exit(); // <------ abort
 	}
 
-	public function exit_pipeline_with_skip() {
-		$this->finish();
-		return; // <------ let all of big, bad wordpress load, baby!
-	}
-
 	/**
 	 * helper function because pow doesn't fit neatly into tests at the moment
 	 */
@@ -426,6 +481,10 @@ class BottlePipeline {
 
 	private function finish() {
 		$this->is_finished = true;
+
+		if ($this->req->is_bot) {
+			BottleUtils::log_bot( $this->req->ip, $this->req->user_agent, $this->req->is_verified_bot, $this->req->path );
+		}
 
 		if ($this->logging_requests_enabled) {
 
@@ -471,6 +530,9 @@ class BottlePipeline {
 						case BOTTLE_RESULT_EXCLUDE:
 							$test_result = 'exclude';
 							break;
+						case BOTTLE_RESULT_VERIFIED:
+							$test_result = 'verified';
+							break;
 						default:
 							$test_result = 'pass';
 					}
@@ -511,14 +573,19 @@ class BottlePipeline {
 					default:
 						if ($r->pow_solved) {
 							$action = 'pow_solved';
+						} else if ($this->req->is_verified_bot) {
+							$action = 'verified';
 						} else {
 							$action = 'pass';
 						}
 				}
 			}
 
-			BottleUtils::write_line_fixed_length($path, implode('|', [$nowstr, $this->ip, $action, $this->req_path, $exclude_str, $session_str, $request_str, $pow_str]), 10);
+			BottleUtils::write_line_fixed_length($path, implode('|', [$nowstr, $this->req->ip, $action, $this->req->path, $this->req->user_agent, $exclude_str, $session_str, $request_str, $pow_str]), 10);
 		}
+
+		// idea: track avg load time and if it increases, or exceeds a certain reasonable threshold, throttle
+
 		BottleUtils::debug_log( 'finished ' . floor(floatval(microtime(true) - $this->start) * 1000) . ' ms ' . BottleUtils::mem_convert(memory_get_usage() - $this->start_memory) );
 		
 		BottleUtils::debug_log( '--------------------------------------' );

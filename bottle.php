@@ -4,7 +4,7 @@
  * Plugin Name:       Bottle
  * Plugin URI:        https://www.tecture.com
  * Description:       A simple bot throttling plugin
- * Version:           0.2.7
+ * Version:           0.2.8
  * Author:            benrowland
  * Author URI:        https://www.tecture.com
  * License:           GPLv3 or later
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die;
 }
 
-define('BOTTLE_VERSION', '0.2.7');
+define('BOTTLE_VERSION', '0.2.8');
 define('BOTTLE_PLUGIN_FILE', __FILE__);
 define('BOTTLE_PLUGIN_ABSPATH', dirname( BOTTLE_PLUGIN_FILE ));
 define('BOTTLE_PLUGIN_BASE', plugin_basename( BOTTLE_PLUGIN_FILE ));
@@ -28,9 +28,10 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/bottle-utils.php'; // also 
 require plugin_dir_path( __FILE__ ) . 'admin/class-settings.php';
 require plugin_dir_path( __FILE__ ) . 'admin/bottle-cron.php';
 
-if ( is_admin() or wp_doing_cron() ) {
+if ( is_admin() or wp_doing_cron() or PHP_SAPI == 'cli' ) {
 	// cron needs admin utils for building sidecars
 	require plugin_dir_path( __FILE__ ) . 'admin/bottle-admin-utils.php';
+	require_once plugin_dir_path( __FILE__ ) . 'includes/bottle-bot.php';
 }
 
 if ( is_admin() ) {	
@@ -59,6 +60,8 @@ class Bottle {
         BottleUtils::debug_log('activate bottle plugin - start');
         
 		$this->update_settings_file();
+
+		BottleAdminUtils::build_ip_lists();
 
 		/* possible alternative to trigger_error: https://stackoverflow.com/questions/38233751/show-message-after-activating-wordpress-plugin#38319760 */
 
@@ -134,6 +137,8 @@ class Bottle {
 					// adding false to prevent autoload, which possibly fixes options caching problem
 					update_option( 'bottle_plugin_version', $installed_plugin_version, false ); // don't allow autoload
 				}
+
+				BottleAdminUtils::build_ip_lists();
 		}
 	}
 

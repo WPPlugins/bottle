@@ -4,7 +4,7 @@ Author URI:             https://www.tecture.com
 Requires at least:      6.7
 Requires PHP:           7.4
 Tested up to:           7.0
-Stable tag:             0.2.7
+Stable tag:             0.2.8
 License:                GPLv3 or later
 License URI:            https://www.gnu.org/licenses/gpl-3.0.html
 Tags:                   bot, security, firewall, throttle
@@ -23,9 +23,15 @@ It works by performing a variety of checks on each HTTP request made to WordPres
 
 - **Too many requests per IP.** Bottle calculates a request rate per IP. For bots that don't process cookies (and therefore sessions), this can throttle abusive IPs.
 
+- **Too many requests per bot.** Bottle calculates a request rate per bot (based on user agent reported). Since malicious bots forge user agents, this should be combined with other throttling mechanisms.
+
+- **Bot verification check.** Bottle checks bots such as Google, Bing, Meta, etc. against authoritative lists of IP addresses, when possible. Bottle allows for a higher verified bot rate than non-verified rate with the idea that verified bots are likely better behaved.
+
 - **Overall request rate.** Bottle can throttle specific sections of a website that are being abused by bots. (For instance, the courses catalog.) This is useful when a large website is being scraped by a bot network with rotating IPs.
 
 - **Excessive 404s.** If bots are scanning a website, or are misconfigured, excessive 404s can be time-consuming for WordPress to process. Bottle can either throttle all 404 requests, or can block 404s for static files (i.e. images) only.
+
+- **Exclusions.** Bottle can exclude certain URLs, IP addresses, or infrastructure (such as Stripe and Pingdom) from processing to prevent false positives.
 
 When a client is throttled, Bottle can outright throttle it with a 429 response, or can serve a JavaScript-based cryptographic puzzle. If a client is legitimate, it will automatically compute the puzzle's solution and submit it to the server for verification. (No user input is required.) After it has proven its human-ness, Bottle will permit that user entry to the site. At the moment, some bots, but not all, will solve these puzzles.
 
@@ -81,6 +87,19 @@ Today, we run it on all of our sites. We find it protects them while minimizing 
 14. The Proof-of-Work presented to throttled clients.
 
 == Changelog ==
+
+= 0.2.8 =
+* Added three new tests:
+    * Added per-bot throttle rate feature
+    * Added bot verification feature to look up bots against published lists of IP addresses to permit a higher request rate
+    * Added exclusion for Stripe and Pingdom infrastructure IPs (including lookup against published lists of infrastructure IPs)
+* Added new bot metrics heatmap
+* Added reverse IP domain lookup and user agent display to requests screen for debugging purposes
+* Changed behavior of PoW: will not serve puzzle to a request that identifies itself as a bot (will serve 429 throttled instead)
+* Bug fix related to request rate per IP address measurement window
+* Bug fix related to postpass wp-login.php action
+* Bug fix related to timezone in throttle metrics
+* Tested WordPress v7 compatibility
 
 = 0.2.7 =
 * Improved support for object caching by using wp_cache_incr method to increment counters

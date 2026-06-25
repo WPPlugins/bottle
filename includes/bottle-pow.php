@@ -56,7 +56,7 @@ class BottlePow {
         }
     }
 
-    public function verify_pow( $id, $ip, $difficulty = 5 ) {
+    public function verify_pow( $difficulty = 5 ) {
 
         // short circuit if session still contains proof of a verification
         if ( $this->verify_pow_from_session() ) {
@@ -96,9 +96,9 @@ class BottlePow {
                 if ( $test == $hash ) {
                     $this->pipeline->session->set_session_var("{$this->prefix}_pow_verified", time());
                     $this->pipeline->record_pow( 'Solved', false ); // throttle:false
-                    BottleUtils::debug_log('pow verified for ip: ' . $ip . ' elapsed: ' . $elapsed . ' ms');
+                    BottleUtils::debug_log('pow verified for ip: ' . $this->pipeline->req->ip . ' elapsed: ' . $elapsed . ' ms');
                     // all other logging occurs in the pipeline
-                    BottleUtils::log( $ip, BOTTLE_REASON_POW_SOLVED, $this->pipeline->req_path );
+                    BottleUtils::log( $this->pipeline->req->ip, BOTTLE_REASON_POW_SOLVED, $this->pipeline->req->path );
                     return true;
                 } else {
                     BottleUtils::debug_log('not verified successfully: ' . $test . ' ' . $hash);
@@ -118,7 +118,7 @@ class BottlePow {
         return $data;
     }
 
-    public function write_page( $id, $url, $auto = true ) {
+    public function write_page( $auto = true ) {
 
         nocache_headers();
 
@@ -248,9 +248,9 @@ class BottlePow {
             response => {
                 setCookie('<?php echo esc_html($this->get_pow_key()) ?>',`${response.hash}|${response.nonce}|${Date.now()-timeStart}`,5);
                 //status.innerHTML = `Done in ${Date.now()-timeStart}ms<br />Result: ${response.hash}<br />Nonce: ${response.nonce}<br />`;
-                status.innerHTML = `<?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_DONE', 'Done!') ) ?> <a href="<?php echo esc_html($url) ?>"><?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_CONTINUE', 'Continue') ) ?></a>`;
+                status.innerHTML = `<?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_DONE', 'Done!') ) ?> <a href="<?php echo esc_html($this->pipeline->req->url) ?>"><?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_CONTINUE', 'Continue') ) ?></a>`;
                 <?php if ( $auto) { ?>
-                location.href = `<?php echo esc_html($url) ?>`;
+                location.href = `<?php echo esc_html($this->pipeline->req->url) ?>`;
                 <?php } ?>
             }, 
             err => status.innerText = `<?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_ERROR', 'An error occurred') ) ?>`

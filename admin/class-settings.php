@@ -41,6 +41,16 @@ class BottleSettings {
                     'rate_per_ip_measurement_time_seconds'      => ['default' => 180, 'name' => esc_html__('Measurement time (seconds)', 'bottle'), 'type' => 'number'],
                 ]
             ],
+            'bot_rate' => [
+                'name'                                          => esc_html__('Request Rate per Bot Type', 'bottle'),
+                'description'                                   => esc_html__('Calculates a page request rate per second per bot type and provides a throttle rate limiter. Since malicious bots will likely not report a valid user agent, this is only useful to catch misconfigured bots.', 'bottle'),
+                'settings'                                      => [
+                    'rate_per_bot_enabled'                      => ['default' => 0, 'name' => esc_html__('Enabled', 'bottle'), 'type' => 'toggle'],
+                    'rate_per_bot_requests_count'               => ['default' => .125, 'name' => esc_html__('Rate per IP (req / second)', 'bottle'), 'type' => 'number'],
+                    'rate_per_bot_verified_requests_count'      => ['default' => 1, 'name' => esc_html__('Rate per Verified IP (req / second)', 'bottle'), 'type' => 'number'],
+                    'rate_per_bot_measurement_time_seconds'     => ['default' => 180, 'name' => esc_html__('Measurement time (seconds)', 'bottle'), 'type' => 'number'],
+                ]
+            ],
             'overall_throttle' => [
                 'name'                                          => esc_html__('Overall Page Matching Throttle', 'bottle'),
                 'description'                                   => esc_html__('Measures a page request rate for a matching URL. This setting is effective when a particular section of a large website (identifable by URL structure) is being scraped by a bot network with rotating IPs. All requests to matching URLs are blocked for all users when this throttle is in effect. We recommend using the Proof-of-Work setting to allow legitimate users to pass.', 'bottle'),
@@ -69,6 +79,7 @@ class BottleSettings {
                     'exclude_matching_urls'                     => ['default' => 'wp-json', 'name' => esc_html__('Exclude URLs (begins with; separated by |)', 'bottle'), 'type' => 'pipestring'],
                     'exclude_matching_urls_contains'            => ['default' => '', 'name' => esc_html__('Exclude URLs (contains; separated by |)', 'bottle'), 'type' => 'pipestring'],
                     'exclude_matching_ips'                      => ['default' => '', 'name' => esc_html__('Exclude matching IP addresses (separated by |)', 'bottle'), 'type' => 'pipestring'],
+                    'exclude_infrastructure'                    => ['default' => 0, 'name' => esc_html__('Exclude Infrastructure IPs (Stripe, Pingdom)', 'bottle'), 'type' => 'toggle'],
                 ]
             ],
             'PoW_solved' => [

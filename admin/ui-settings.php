@@ -63,6 +63,18 @@ class BottleSettingsUI {
      */
     public function page_init()
     {
+
+        // back door action=rebuild to manually rebuild the sidecars from the settings page
+        $query = array_key_exists('QUERY_STRING', $_SERVER) ? sanitize_text_field(wp_unslash($_SERVER['QUERY_STRING'])) : '';
+        preg_match('/(action=rebuild)/', $query, $query_matches, PREG_OFFSET_CAPTURE);
+        if ( $query_matches ) {
+            $files = BottleAdminUtils::get_log_files();
+            foreach ($files as $file) {
+                BottleUtils::debug_log('building sidecar for ' . $file);
+                BottleAdminUtils::build_log_sidecar($file);
+            }
+        }
+
         $s = new BottleSettings();
 
         register_setting(
@@ -129,20 +141,13 @@ class BottleSettingsUI {
 
         $object_cache_enabled = wp_using_ext_object_cache();
 
-        // get data for the metrics tab
+        // get metrics tab data
         if ( $logging_enabled ) {
-            list( $cats, $intervals ) = BottleAdminUtils::get_stats_for_metrics();
+            // get data for the throttle metrics
+            list( $cats, $intervals, $hours ) = BottleAdminUtils::get_stats_for_metrics();
 
-            $now = new DateTime('now');
-            $now_format = $now->format('Y-m-d h') . ':00';
-
-            // remove any future elements so we don't plot a big blank space
-            $located = array_search( $now_format, array_keys( $intervals ) );
-            if ( $located ) {
-                $removed = array_splice( $intervals, $located + 1 );
-            }
-
-            $hours = array_keys( $intervals );
+            // get data for the bot metrics
+            list( $bot_uas, $bot_intervals, $bot_hours ) = BottleAdminUtils::get_stats_for_metrics( 'bot' );
         }
 
         $nonce = wp_create_nonce('bottle_nonce');
@@ -156,7 +161,12 @@ class BottleSettingsUI {
                 const categories = [
                     <?php
                     foreach ($cats as $cat => $count) {
-                        $new = esc_html(str_replace('_', ' ', $cat));
+                        // hack to capitalize "IP"
+                        if ($cat == BOTTLE_REASON_SESSION_IPS) {
+                            $cat = 'session_IPs';
+                        }
+                        // hack to capitalize words
+                        $new = esc_html(ucwords(str_replace('_', ' ', $cat)));
                         if ($cat != 'PoW_solved') {
                             echo "'{$new}',";
                         }
@@ -280,20 +290,127 @@ class BottleSettingsUI {
                 ];
 
                 const layout = {
-                    xaxis: {domain: [0.02, 0.94]},
-                    yaxis: {domain: [0, 0.75]},
+                    xaxis:  {domain: [0.02, 0.94]},
+                    yaxis:  {domain: [0, 0.75], automargin: true,},
                     yaxis2: {domain: [0.75, 1.0]},
+                    height: (categories.length * 30) > 500 ? categories.length * 30 : 500,
                 }
 
                 const config = {
                     responsive: true,
+                    displayModeBar: false,
                 }
                 
             </script>
             <?php
-            }
-            ?>
+            } /* end metrics */
 
+            if ( $logging_enabled and $bot_uas and $bot_intervals and $bot_hours ) {
+            ?>
+            <script type="text/javascript">
+
+                // used for hover
+                const bot_categories = [
+                    <?php
+                    foreach ($bot_uas as $cat => $count) {
+                        $new = esc_html(str_replace('_', ' ', $cat));
+                        $pos = strpos($new, '::verified');
+                        if ($pos) {
+                            $new = 'Verified: ' . substr($new, 0, $pos);
+                        }
+                        echo "'{$new}',";
+                    }
+                    ?>
+                ];
+
+                // used for shorter y axis labels
+                const bot_ticktext = [
+                    <?php
+                    foreach ($bot_uas as $cat => $count) {
+                        
+                        $new = BottleBot::bot_friendly_name($cat);
+                        $new = (strlen($new) > 30) ? substr($new,0,30) . '...' : $new;
+                        $new = (str_ends_with($cat, '::verified')) ? "Verified: {$new}" : $new;
+                        echo "'{$new}',";
+                    }
+                    ?>
+                ];
+
+                const bot_interval_data = [
+                    <?php
+                    foreach ($bot_hours as $hour) {
+                        $adj = esc_html($bot_intervals[$hour]['adj_date']);
+                        echo "'{$adj}',";
+                    }
+                    ?>
+                ];
+
+                const bot_multi = [
+                    <?php
+                    foreach ($bot_uas as $cat => $count) {
+                        echo '[';
+                        foreach ($bot_intervals as $item) {
+                            if (array_key_exists($cat, $item)) {
+                                $esc = esc_html($item[$cat]);
+                                echo "{$esc},";
+                            } else {
+                                echo "0,";
+                            }
+                        }
+                        echo '],';
+                    }
+                    ?>
+                ];
+
+                const bot_fierycolors = [
+                    [0, 'rgb(240, 240, 240)'],
+                    [0.1, 'rgb(255, 255, 0)'],
+                    [0.5, 'rgb(255, 0, 0)'],
+                    [1, 'rgb(0, 0, 0)'],
+                ];
+
+                const bot_heatdata = [
+                    {
+                        z: bot_multi,
+                        x: bot_interval_data,
+                        y: bot_categories,
+                        type: 'heatmap',
+                        yaxis: 'y1',
+                        hoverongaps: false,
+                        autocolorscale: false,
+                        colorscale: bot_fierycolors,
+                        colorbar: {len: 1, xanchor: 'right', ypad: 0, xpad: 10},
+                        xgap: 1,
+                        ygap: 1,
+                        hovertemplate:  '<i>Bot</i>: %{y}<br />' +
+                                        '<b>Qty</b>: %{z}<br />' +
+                                        '<b>Date</b>: %{x}',
+                        name: '',
+                    },
+
+                ];
+
+                const bot_layout = {
+                    xaxis: {domain: [0.1, 0.94]},
+                    yaxis: {
+                        automargin: true, 
+                        domain: [0, 1.0],
+                        ticktext: bot_ticktext,
+                        tickmode: 'array',
+                        tickvals: bot_categories,
+                    },
+                    height: (bot_categories.length * 30) > 500 ? bot_categories.length * 30 : 500,
+                }
+
+                const bot_config = {
+                    responsive: true,
+                    displayModeBar: false,
+                }
+                
+            </script>
+            <?php
+            } /* end bot metrics */
+            ?>
             <pre style="color: #276d27;">
 ██████╗  ██████╗ ████████╗████████╗██╗     ███████╗
 ██╔══██╗██╔═══██╗╚══██╔══╝╚══██╔══╝██║     ██╔════╝
@@ -533,8 +650,10 @@ sub vcl_deliver {
                             <li><span style="color: green;"><?php esc_html_e('pass', 'bottle') ?>:</span> <?php esc_html_e("indicates that the test has run and Bottle is measuring the request, but it hasn't triggered a threshold that would cause throttling", 'bottle') ?></li>
                             <li><span style="color: blue;"><?php esc_html_e('exclude', 'bottle') ?>:</span> <?php esc_html_e("indicates that the request matches exclusion criteria and Bottle did not process it", 'bottle') ?></li>
                             <li><span style="color: darkorange;"><?php esc_html_e('throttle', 'bottle') ?>:</span> <?php esc_html_e("indicates that the request exceeded the throttle criteria for a test", 'bottle') ?></li>
+                            <li><span style="color: red;"><?php esc_html_e('block', 'bottle') ?>:</span> <?php esc_html_e("indicates that the request has been blocked by Bottle", 'bottle') ?></li>
                             <li><span style="color: grey;"><?php esc_html_e('skipped', 'bottle') ?>:</span> <?php esc_html_e("indicates that the test was skipped due to a prior test being triggered (either exclude or throttle)", 'bottle') ?></li>
                             <li><span style="color: blue;"><?php esc_html_e('solved', 'bottle') ?>/<?php esc_html_e('verified', 'bottle') ?>:</span> <?php esc_html_e("indicates that the proof-of-work (PoW) has been solved (or verified from the user's session), allowing the request to pass through without throttling or measurement", 'bottle') ?></li>
+                            <li><span style="color: blue;"><?php esc_html_e('bot verified', 'bottle') ?>:</span> <?php esc_html_e("indicates that the bot request's IP address was verified against an authoritative list of bot IPs", 'bottle') ?></li>
                         </ul>
                     </p>
                     <?php
@@ -545,17 +664,29 @@ sub vcl_deliver {
                 </div>
 
                 <div class="tab-pane fade" id="metrics" role="tabpanel" aria-labelledby="metrics-tab">
-                    <h2>
-                        <?php esc_html_e('Throttle Metrics', 'bottle') ?>
-                        <div id="bottle-log-spinner" class="spinner-grow spinner-grow-sm text-secondary ms-auto" style="display: none; margin-bottom: 0.2em;" role="status" aria-hidden="true"></div>
-                    </h2>
-                    <p>
-                        <?php esc_html_e(
-                            "This is a heatmap showing the throttle actions performed by Bottle, grouped hourly."
-                        , 'bottle') ?>
-                    </p>
-                    <div>
+                    <div class="bottle-settings-box">
+                        <h2>
+                            <?php esc_html_e('Throttle Metrics', 'bottle') ?>
+                            <div id="bottle-log-spinner" class="spinner-grow spinner-grow-sm text-secondary ms-auto" style="display: none; margin-bottom: 0.2em;" role="status" aria-hidden="true"></div>
+                        </h2>
+                        <p>
+                            <?php esc_html_e(
+                                "This is a heatmap showing the throttle actions performed by Bottle, grouped hourly."
+                            , 'bottle') ?>
+                        </p>
                         <div id="bottle-heatmap"></div>
+                    </div>
+
+                    <div class="bottle-settings-box">
+                        <h2>
+                            <?php esc_html_e('Bot Metrics', 'bottle') ?>
+                        </h2>
+                        <p>
+                            <?php esc_html_e(
+                                "This is a heatmap showing bot activity, grouped hourly. Note that malicious bots will likely forge their user agent. Bots for which Bottle has verified the IP address will be indicated as \"Verified\"."
+                            , 'bottle') ?>
+                        </p>
+                        <div id="bottle-bot-heatmap"></div>
                     </div>
                 </div>
 

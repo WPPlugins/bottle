@@ -33,10 +33,10 @@ class BottleTestExcludeURL extends BottleTestExcludeBase {
 			if (sizeof($regex) > 0) {
 				$regex_string = implode('|', $regex);
 				BottleUtils::debug_log( 'regex ' . $regex_string );
-				preg_match('/' . $regex_string . '/', $this->pipeline->req_path, $matches, PREG_OFFSET_CAPTURE);
+				preg_match('/' . $regex_string . '/', $this->pipeline->req->path, $matches, PREG_OFFSET_CAPTURE);
 
                 if ( $matches ) {
-                    BottleUtils::debug_log( '=========== skipping bottle (exclude url) ===========> ' . $this->pipeline->req_path );
+                    BottleUtils::debug_log( '=========== skipping bottle (exclude url) ===========> ' . $this->pipeline->req->path );
                     $this->result->result = BOTTLE_RESULT_EXCLUDE;
                     $this->result->run_status = BOTTLE_RUN_COMPLETE;
                     $this->pipeline->skip_the_rest = true;

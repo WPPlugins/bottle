@@ -29,7 +29,7 @@ class BottleTestSessionPerIP extends BottleTestSessionBase {
             $this->result->result = BOTTLE_RESULT_OK;
             $this->result->run_status = BOTTLE_RUN_COMPLETE;
 
-            $obj = get_transient( "{$this->pipeline->prefix}_session_ips_{$this->pipeline->ip}" );
+            $obj = get_transient( "{$this->pipeline->prefix}_session_ips_{$this->pipeline->req->ip}" );
             
             if ($obj and isset($obj['time']) and $obj['time'] + $this->pipeline->session_measurement_window > time()) {
                 $ids = $obj['ids'];
@@ -38,23 +38,23 @@ class BottleTestSessionPerIP extends BottleTestSessionBase {
                     array_push($ids, $this->pipeline->session_id);
                     $obj['ids'] = $ids;
                     BottleUtils::debug_log('adding session ip');
-                    set_transient( "{$this->pipeline->prefix}_session_ips_{$this->pipeline->ip}", $obj, $this->pipeline->session_measurement_window );
+                    set_transient( "{$this->pipeline->prefix}_session_ips_{$this->pipeline->req->ip}", $obj, $this->pipeline->session_measurement_window );
                 }
 
                 $session_count = sizeof($obj['ids']);
                 if ($session_count > $this->pipeline->sessions_per_ip) {
-                    BottleUtils::debug_log('session excess url: ' . $this->pipeline->req_path );
-                    BottleUtils::debug_log('session excess sessions per IP *************** ' . $this->pipeline->ip);
+                    BottleUtils::debug_log('session excess url: ' . $this->pipeline->req->path );
+                    BottleUtils::debug_log('session excess sessions per IP *************** ' . $this->pipeline->req->ip);
 
                     $this->result->reason = BOTTLE_REASON_SESSION_IPS;
                     $this->result->result = BOTTLE_RESULT_THROTTLE;
                     $this->result->run_status = BOTTLE_RUN_COMPLETE;
                     $this->pipeline->skip_the_rest = true;
 
-                    $this->result->uri = $this->pipeline->req_path;
+                    $this->result->uri = $this->pipeline->req->path;
                     
                     // todo internationalize
-                    $this->result->message = "{$session_count} sessions counted for IP {$this->pipeline->ip}";
+                    $this->result->message = "{$session_count} sessions counted for IP {$this->pipeline->req->ip}";
                 } else {
                     // tracking
                 }
@@ -64,10 +64,10 @@ class BottleTestSessionPerIP extends BottleTestSessionBase {
 
                 if ( $obj and isset($obj['time']) ) {
                     // reset
-                    BottleUtils::debug_log('resetting session ips for ' . $this->pipeline->ip);
+                    BottleUtils::debug_log('resetting session ips for ' . $this->pipeline->req->ip);
                 } else {
                     // start
-                    BottleUtils::debug_log('starting session ips for ' . $this->pipeline->ip);
+                    BottleUtils::debug_log('starting session ips for ' . $this->pipeline->req->ip);
                 }
                                 
                 // tracking
@@ -75,7 +75,7 @@ class BottleTestSessionPerIP extends BottleTestSessionBase {
                     'time' => time(),
                     'ids' => [$this->pipeline->session_id],
                 ];
-                set_transient( "{$this->pipeline->prefix}_session_ips_{$this->pipeline->ip}", $obj, $this->pipeline->session_measurement_window );
+                set_transient( "{$this->pipeline->prefix}_session_ips_{$this->pipeline->req->ip}", $obj, $this->pipeline->session_measurement_window );
             }
 
         }

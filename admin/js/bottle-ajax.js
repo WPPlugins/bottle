@@ -100,6 +100,9 @@ function refresh_log() {
             if (typeof heatdata !== 'undefined') {
                 Plotly.newPlot('bottle-heatmap', heatdata, layout, config);
             }
+            if (typeof bot_heatdata !== 'undefined') {
+                Plotly.newPlot('bottle-bot-heatmap', bot_heatdata, bot_layout, bot_config);
+            }
             break;
 
     }

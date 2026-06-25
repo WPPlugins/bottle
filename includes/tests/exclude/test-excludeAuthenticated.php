@@ -17,9 +17,9 @@ class BottleTestExcludeAuthenticated extends BottleTestExcludeBase {
     public function run() : BottleTestResult {
 
         if ( $this->should_run() ) {
-            if ( $user = BottleUtils::is_logged_in() ) {
+            if ( $this->pipeline->req->is_logged_in ) {
 
-                BottleUtils::debug_log( '=========== skipping bottle (logged in) ===========> ' . $user . ' ' . $this->pipeline->req_path );
+                BottleUtils::debug_log( '=========== skipping bottle (logged in) ===========> ' . $this->pipeline->req->logged_in_username . ' ' . $this->pipeline->req->path );
                 $this->result->result = BOTTLE_RESULT_EXCLUDE;
                 $this->result->run_status = BOTTLE_RUN_COMPLETE;
                 $this->pipeline->skip_the_rest = true;

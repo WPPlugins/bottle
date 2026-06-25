@@ -28,7 +28,11 @@ abstract class Bottle_List extends WP_List_Table {
     }
 
     public function column_default( $item, $column_name ) {
-        return $item[ $column_name ];
+        if (array_key_exists($column_name, $item)) {
+            return $item[ $column_name ];
+        } else {
+            return '';
+        }
     }
 
     function column_name( $item ) {
@@ -125,6 +129,8 @@ class Bottle_Requests_List extends Bottle_List {
         return [
             'time'      => esc_html__('Time', 'bottle'),
             'ip'        => esc_html__('IP', 'bottle'),
+            'domain'    => esc_html__('Domain', 'bottle'),
+            'agent'     => esc_html__('User Agent', 'bottle'),
             'action'    => esc_html__('Action', 'bottle'),
             'path'      => esc_html__('Path', 'bottle'),
             'exclude'   => esc_html__('Exclude', 'bottle'),

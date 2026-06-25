@@ -16,7 +16,7 @@ class BottleTestExcludeLocalhost extends BottleTestExcludeBase {
 
     public function run() : BottleTestResult {
 
-		if ($this->pipeline->ip == 'default' or $this->pipeline->ip == '127.0.0.1') {
+		if ($this->pipeline->req->ip == 'default' or $this->pipeline->req->ip == '127.0.0.1') {
             $this->result->result = BOTTLE_RESULT_EXCLUDE;
             $this->result->run_status = BOTTLE_RUN_COMPLETE;
             $this->pipeline->skip_the_rest = true;

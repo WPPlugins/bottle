@@ -71,26 +71,34 @@ class BottleUtils {
         return $upload_base;
     }
 
-    public static function get_log_file_path() {
-		$now = new DateTime('now');
-		$nowstr = $now->format('Ymd');
+    private static function get_log_base() {
         $base = '';
         if ( defined('BOTTLE_LOGGING_PATH') and BOTTLE_LOGGING_PATH != '' ) {
             $base = BOTTLE_LOGGING_PATH;
         } else {
             $base = self::get_settings_path();
         }
+        return $base;
+    }
+
+    public static function get_log_file_path() {
+		$now = new DateTime('now');
+		$nowstr = $now->format('Ymd');
+        $base = self::get_log_base();
 		$path = $base . "/wordpress-bottle-{$nowstr}.log";
         return $path;
     }
 
+    public static function get_bot_log_file_path() {
+		$now = new DateTime('now');
+		$nowstr = $now->format('Ymd');
+        $base = self::get_log_base();
+		$path = $base . "/wordpress-bottle-bot-{$nowstr}.log";
+        return $path;
+    }
+
     public static function get_request_tracking_log_file_path() {
-        $base = '';
-        if ( defined('BOTTLE_LOGGING_PATH') and BOTTLE_LOGGING_PATH != '' ) {
-            $base = BOTTLE_LOGGING_PATH;
-        } else {
-            $base = self::get_settings_path();
-        }
+        $base = self::get_log_base();
 		$path = $base . "/wordpress-bottle-tracking.log";
         return $path;
     }
@@ -125,6 +133,14 @@ class BottleUtils {
         if ( defined('BOTTLE_LOGGING_ENABLED') and BOTTLE_LOGGING_ENABLED ) {
             $str = implode('|', [ $ip, $reason, $path ]);
             $logpath = self::get_log_file_path();
+            self::log_string( $str, $logpath );
+        }
+    }
+
+    public static function log_bot( $ip, $ua, $verified, $path ) {
+        if ( defined('BOTTLE_LOGGING_ENABLED') and BOTTLE_LOGGING_ENABLED ) {
+            $str = implode('|', [ $ip, ($verified) ? $ua . '::verified' : $ua, $path ]);
+            $logpath = self::get_bot_log_file_path();
             self::log_string( $str, $logpath );
         }
     }
@@ -285,41 +301,103 @@ class BottleUtils {
         return implode(', ', $ips);
     }
 
-    /**
-     * Retrieves the most likely originating IP address by checking standard proxy headers.
-     * Returns the first valid, non-private/non-reserved IP found.
-     * 
-     * @return string|false The validated IP address or false if none found.
-     */
-    // https://sqlpey.com/php/php-client-ip-retrieval-techniques/
-    /*
-    public static function get_client_ip(){
-        $ip_headers = array(
-            'HTTP_CLIENT_IP', 
-            'HTTP_X_FORWARDED_FOR', 
-            'HTTP_X_FORWARDED', 
-            'HTTP_X_CLUSTER_CLIENT_IP', 
-            'HTTP_FORWARDED_FOR', 
-            'HTTP_FORWARDED', 
-            'REMOTE_ADDR'
-        );
+    // if the IP exists in a bots list, returns true. If unknown in the list, return false.
+    public static function test_ip_against_list( $ip, $bot_list ) {
 
-        foreach ($ip_headers as $key){
-            if (array_key_exists($key, $_SERVER) === true){
-                // Handle comma-separated lists common in X-Forwarded-For
-                foreach (explode(',', sanitize_text_field(wp_unslash($_SERVER[$key]))) as $ip_candidate){
-                    $ip = trim($ip_candidate); 
+        // verify that $bot_list is a valid list
+        $bot_lists = BottleBot::get_bot_verification_lists();
+        if ( ! array_key_exists($bot_list, $bot_lists) ) {
+            return false;
+        }
 
-                    // Validate IP, excluding private (e.g., 192.168.x.x) and reserved ranges
-                    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false){
-                        return $ip;
-                    }
-                }
+        $upload_base = self::get_settings_path();
+        if ( $bot_list and self::test_filesystem_direct() ) {
+            // validate file exists
+            $result = self::checkip( $ip, $upload_base . '/ips-' . $bot_list . '.php' );
+            $result_str = ($result) ? 'found' : 'not found';
+            BottleUtils::debug_log('checking ip list ' . $bot_list . ' ' . $ip . ' result: ' . $result_str);
+            return ($result !== null) ? $result : false;
+        }
+        return false;
+    }
+
+    // https://stackoverflow.com/questions/79170648/how-can-i-check-if-incoming-ip-is-within-a-subnet-mask-using-php
+    // https://stackoverflow.com/questions/594112/check-whether-or-not-a-cidr-subnet-contains-an-ip-address
+    // https://github.com/sefinek/known-bots-ip-whitelist <-- list is from here
+    // https://github.com/arcjet/well-known-bots
+    private static function checkip ( $ip, $file_path = '' )
+    {
+        if ( ! $ip or $ip == '127.0.0.1' ) {
+            return;
+        }
+
+        if ( $file_path == '' ) {
+            return false;
+        }
+
+        if ( self::test_filesystem_direct() ) {
+            $fs = new WP_Filesystem_Direct( null );
+
+            // make sure the IP file actually exists
+            if ( $fs->exists( $file_path ) ) {
+                $arr = $fs->get_contents_array( $file_path );
+                $whitelist = $arr;
+            } else {
+                return false;
             }
         }
-        return false; // No valid IP found in checked headers
+
+        // handle some conditions where the data may not be available
+        if ( ! $whitelist or ! is_array( $whitelist ) ) {
+            return false;
+        } else if ( is_array( $whitelist ) and sizeof( $whitelist ) == 0 ) {
+            return false;
+        }
+        
+        BottleUtils::debug_log( 'checking ip ' . $ip . ' against file ' . $file_path );
+
+        //--- convert whilelist to a data structure for faster checks
+        $reflist = [];
+        foreach ( $whitelist as $allow )
+        {
+            $allow = trim($allow);
+
+            // skip the first line
+            if ($allow == '<?php exit(); ?>') {
+                continue;
+            }
+            
+            $p = strpos($allow,'/');
+            if ( $p === false )
+            {
+                $num = ip2long($allow);
+                $bits = 32;
+            }
+            else
+            {
+                $num = ip2long(substr($allow,0,$p));
+                $bits = intval(substr($allow,$p+1));
+            }
+            if ( $num !== false && $bits > 0 && $bits <= 32 )
+            {
+                $mask = ( 0xffffffff<<(32-$bits) ) & 0xffffffff;
+                $reflist[] = [$num&$mask,$mask];
+            }
+        }
+
+        //---check ipv4
+        $ip = ip2long($ip);
+        if ( $ip !== false )
+        {
+            foreach ( $reflist as $d )
+                if ( $d[0] == ( $ip & $d[1] )) {
+                    BottleUtils::debug_log(' -> found match for ip ' . long2ip($ip) . ' in list ' . long2ip($d[0]) . '/' . $d[1] );
+                    return true;
+                }
+        }
+
+        return false;
     }
-    */
 }
 
 // Removing enums for now to improve php compatibility
@@ -332,6 +410,7 @@ class BottleUtils {
 // Reason enum
 define('BOTTLE_REASON_HTTP_404s',       '404s');
 define('BOTTLE_REASON_HTTP_RATE',       'request_rate');
+define('BOTTLE_REASON_HTTP_BOT_RATE',   'bot_rate');
 define('BOTTLE_REASON_SESSION_IPS',     'session_ips');
 define('BOTTLE_REASON_SESSION_RATE',    'session_rate');
 define('BOTTLE_REASON_OVERALL',         'overall_throttle');
@@ -342,10 +421,106 @@ define('BOTTLE_RESULT_OK',              1);
 define('BOTTLE_RESULT_THROTTLE',        2);
 define('BOTTLE_RESULT_BLOCK',           3);
 define('BOTTLE_RESULT_EXCLUDE',         4);
+define('BOTTLE_RESULT_VERIFIED',        99);
 
 define('BOTTLE_RUN_DISABLED',           0);
 define('BOTTLE_RUN_SKIP',               1);
 define('BOTTLE_RUN_COMPLETE',           2);
+
+class BottleRequest {
+	public string $ip;
+	public string $url;
+	public string $path;
+	public string $query; // querystring
+	public string $method; // method: get, post, etc.
+	public string $user_agent; // full user agent
+	public string $agent_token; // token only (for logging)
+
+    public bool $is_ajax;
+    public bool $is_admin;
+    public bool $is_cron;
+    public bool $is_logged_in;
+    public string $logged_in_username;
+
+	public bool $is_bot;
+    public bool $is_verified_bot;
+    
+    //public string $session_id;
+	//public BottleSessionJWT $session;
+
+    public function __construct() {
+        $this->ip = '';
+        $this->url = '';
+        $this->path = '';
+        $this->query = '';
+        $this->method = '';
+        $this->user_agent = '';
+        $this->agent_token = '';
+
+        $this->is_ajax = false;
+        $this->is_admin = false;
+        $this->is_cron = false;
+        $this->is_logged_in = false;
+        $this->logged_in_username = '';
+
+        $this->is_bot = false;
+        $this->is_verified_bot = false;
+    }
+
+    public function init() {
+
+        $this->is_ajax = wp_doing_ajax();
+        $this->is_admin = is_admin();
+        $this->is_cron = wp_doing_cron();
+
+        $logged_in_username = BottleUtils::is_logged_in();
+        $this->is_logged_in = ($logged_in_username !== false) ? true : false;
+        if ($logged_in_username) {
+            $this->logged_in_username = $logged_in_username;
+        }
+
+		// IP address
+		$this->ip = BottleUtils::get_the_user_ip();
+		if ($this->ip == '') {
+			return; // exit for localhost
+		}
+
+		// Path
+		$this->url = home_url(array_key_exists('REQUEST_URI', $_SERVER) ? sanitize_url(wp_unslash($_SERVER['REQUEST_URI'])) : '');
+		$this->path = wp_parse_url( $this->url, PHP_URL_PATH );
+
+		$this->method = array_key_exists('REQUEST_METHOD', $_SERVER) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD'])) : '';
+
+		$this->path = wp_parse_url( $this->url, PHP_URL_PATH );
+		$this->query = array_key_exists('QUERY_STRING', $_SERVER) ? sanitize_text_field(wp_unslash($_SERVER['QUERY_STRING'])) : '';
+
+		// User agent
+		$this->user_agent = sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT']));
+
+		// See if this matches a list of our known bots
+		// At this stage, we're identify self-reporting bots based stricly on user agent. So they could be impersonators.
+		$bot = BottleBot::identify_bot( $this->user_agent );
+		if ( $bot ) {
+			// mark that this request has identified itself as a bot
+            $this->is_bot = true;
+            
+            // set the matching bot token for loggging
+            $this->agent_token = $bot;
+
+            $lists_to_check = BottleBot::get_bot_lists_by_token( $this->agent_token );
+            if ( $lists_to_check ) {
+                foreach ($lists_to_check as $list) {
+                    $this->is_verified_bot = BottleUtils::test_ip_against_list( $this->ip, $list );
+                    if ($this->is_verified_bot) {
+                        break;
+                    }
+                }
+            }
+		}
+
+        return true;
+    }
+}
 
 class BottleTestResult {
     public string $test;

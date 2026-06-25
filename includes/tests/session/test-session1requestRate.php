@@ -71,16 +71,16 @@ class BottleTestSessionRequestRate extends BottleTestSessionBase {
                 // a little padding because each time the measurement period resets, the rate
                 // will artifically be high.
                 if ($count > 5 and $rate > $excess_rate) {
-                    BottleUtils::debug_log('session excess request rate *************** ' . $this->pipeline->ip);
+                    BottleUtils::debug_log('session excess request rate *************** ' . $this->pipeline->req->ip);
                     
-                    BottleUtils::debug_log( 'session_rate ' . $this->pipeline->ip . ' ' . $this->pipeline->session_id );
+                    BottleUtils::debug_log( 'session_rate ' . $this->pipeline->req->ip . ' ' . $this->pipeline->session_id );
                     
                     $this->result->reason = BOTTLE_REASON_SESSION_RATE;
                     $this->result->result = BOTTLE_RESULT_THROTTLE;
                     $this->result->run_status = BOTTLE_RUN_COMPLETE;
                     $this->pipeline->skip_the_rest = true;
                     
-                    $this->result->uri = $this->pipeline->req_path;
+                    $this->result->uri = $this->pipeline->req->path;
                 } else {
                     // tracking
                 }

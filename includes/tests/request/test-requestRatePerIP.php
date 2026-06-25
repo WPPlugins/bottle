@@ -38,8 +38,8 @@ class BottleTestRequestPerIPRequestRate extends BottleTestRequestPre404 {
             $remaining = 0;
             $elapsed = 0;
 
-            $count = BottleUtils::count_get( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->ip}" );
-            $start = get_transient( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->ip}_measurement" );
+            $count = BottleUtils::count_get( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->req->ip}" );
+            $start = get_transient( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->req->ip}_measurement" );
 
             $remaining = (intval($start) + $this->pipeline->rate_per_ip_measurement_window) - time();
 
@@ -47,7 +47,7 @@ class BottleTestRequestPerIPRequestRate extends BottleTestRequestPre404 {
             if ($count and $remaining > 0) {
 
                 $count = intval($count) + 1;				
-                BottleUtils::count_increment( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->ip}", $count, $this->pipeline->rate_per_ip_measurement_window );
+                BottleUtils::count_increment( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->req->ip}", $count, $this->pipeline->rate_per_ip_measurement_window );
 
                 // perform rate measurement calculation                
                 $elapsed = time() - $time;
@@ -63,14 +63,14 @@ class BottleTestRequestPerIPRequestRate extends BottleTestRequestPre404 {
                 // provide a small buffer before calculating the rate
                 if ($count > 5 and $rate > $excess_rate) {
 
-                    BottleUtils::debug_log( 'throttling IP requests ' . $count . ' rate: ' . $rate . ' session: ' . $this->pipeline->session_id . ' request: ' . $this->pipeline->req_path . ' ip: ' . $this->pipeline->ip );
+                    BottleUtils::debug_log( 'throttling IP requests ' . $count . ' rate: ' . $rate . ' session: ' . $this->pipeline->session_id . ' request: ' . $this->pipeline->req->path . ' ip: ' . $this->pipeline->req->ip );
 
                     $this->result->reason = BOTTLE_REASON_HTTP_RATE;
                     $this->result->result = BOTTLE_RESULT_THROTTLE;
                     $this->result->run_status = BOTTLE_RUN_COMPLETE;
                     $this->pipeline->skip_the_rest = true;
 
-                    $this->result->uri = $this->pipeline->req_path;
+                    $this->result->uri = $this->pipeline->req->path;
 
                 } else {
                     BottleUtils::debug_log( "measuring IP requests $count rate $rate / $excess_rate over $measurement_time with $remaining remaining" );
@@ -79,8 +79,8 @@ class BottleTestRequestPerIPRequestRate extends BottleTestRequestPre404 {
             } else {
                 // start
                 $count = 1;
-                BottleUtils::count_reset( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->ip}", $count, $this->pipeline->notfound_measurement_window );
-                set_transient( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->ip}_measurement", time(), $this->pipeline->notfound_measurement_window );
+                BottleUtils::count_reset( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->req->ip}", $count, $this->pipeline->rate_per_ip_measurement_window );
+                set_transient( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->req->ip}_measurement", time(), $this->pipeline->rate_per_ip_measurement_window );
             }
 
         }

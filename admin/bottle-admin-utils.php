@@ -134,9 +134,9 @@ class BottleAdminUtils {
      * 
      * It returns both categories and intervals with stats.
      * 
-     * todo: revise this to get all sidecars
+     * type parameter allows this to filter, such as 'bot' sidecars only.
      */
-    public static function get_stats_for_metrics() {
+    public static function get_stats_for_metrics( $type = '' ) {
         $files = self::get_log_files();
                 
         $categories = [];
@@ -154,6 +154,17 @@ class BottleAdminUtils {
 
             for ( $i = $start; $i <= $end; $i++ ) {
                 $file = $files[$i];
+
+                // filter log files by type
+                // wordpress-bottle-[date]
+                // wordpress-bottle-bot-[date]
+                preg_match( '/wordpress-bottle-([A-Za-z]*)-?(\d{8})\.log/', $file, $matches );
+                if ( $matches and sizeof( $matches ) == 3 ) {
+                    if ($matches[1] != $type) {
+                        continue;
+                    }
+                }
+
                 $obj = self::get_sidecar_from_log_file( $file );
                 if ( $obj and array_key_exists('intervals', $obj) ) {
                     $intervals_array = array_merge( $intervals_array, $obj['intervals']);
@@ -167,18 +178,30 @@ class BottleAdminUtils {
                     }
                 }
             }
+
+            $now = new DateTime('now');
+            $now_format = $now->format('Y-m-d H') . ':00';
+
+            // remove any future elements so we don't plot a big blank space
+            $located = array_search( $now_format, array_keys( $intervals_array ) );
+            if ( $located ) {
+                $removed = array_splice( $intervals_array, $located + 1 );
+            }
+
+            $hours = array_keys( $intervals_array );
         }
 
         return [
             $categories,
             $intervals_array,
+            $hours,
         ];
     }
 
     // derive the sidecar path from the log file path
     private static function sidecar_path_from_log_path( $file ) {
-        preg_match( '/wordpress-bottle-(\d{8})\.log/', $file, $matches );
-        if ( $matches and sizeof($matches) == 2 ) {
+        preg_match( '/wordpress-bottle-(.*)(\d{8})\.log/', $file, $matches );
+        if ( $matches and sizeof($matches) == 3 ) {
 
             $base = '';
             if ( defined('BOTTLE_LOGGING_PATH') and BOTTLE_LOGGING_PATH != '' ) {
@@ -187,7 +210,7 @@ class BottleAdminUtils {
                 $base = BottleUtils::get_settings_path();
             }
 
-            $path = $base . '/wordpress-bottle-' . $matches[1] . '.php';
+            $path = $base . '/wordpress-bottle-' . $matches[1] . $matches[2] . '.php';
             return $path;
         }
         return false;
@@ -213,6 +236,71 @@ class BottleAdminUtils {
             $str .= serialize( $unserialized_data ) . PHP_EOL;
             @file_put_contents($path, $str, LOCK_EX);
 
+        }
+    }
+
+    public static function build_ip_lists() {
+        $lists = BottleBot::get_bot_verification_lists();
+
+        $upload_base = BottleUtils::get_settings_path();
+        if ( BottleUtils::test_filesystem_direct() ) {
+            foreach ($lists as $service => $obj) {
+                if ( ! array_key_exists('url', $obj) or ! array_key_exists('type', $obj) ) {
+                    continue;
+                }
+                $response = wp_remote_get( $obj['url'] );
+                $code = wp_remote_retrieve_response_code( $response );
+                if ( $code == 200 ) {
+                    $body = wp_remote_retrieve_body( $response );
+
+                    if ( $obj['type'] == 'json' ) {
+                        $converted = '';
+                        $json = json_decode( $body );
+                        foreach ( $json->prefixes as $line ) {
+                            if (property_exists( $line, 'ipv4Prefix' )) {
+                                $converted .= $line->ipv4Prefix . PHP_EOL;
+                            }
+                        }
+                        $body = $converted;
+
+                    // meta is csv: ip,country,region,city
+                    } else if ( $obj['type'] == 'csv' ) {
+                        $converted = '';
+                        foreach(preg_split("/((\r?\n)|(\r\n?))/", $body) as $line){
+                            if ( ! str_starts_with( $line, '#' ) ) {
+                                $comma_pos = strpos( $line, ',' );
+                                $ip = substr( $line, 0, $comma_pos );
+                                // only want ipv4 for now
+                                if ( ! strpos($ip, ':') ) {
+                                    $converted .= $ip . PHP_EOL;
+                                }
+                            }
+                        }
+                        $body = $converted;
+
+                    } else if ( $obj['type'] == 'text' ) {
+                        $converted = '';
+                        foreach(preg_split("/((\r?\n)|(\r\n?))/", $body) as $line){
+                            if ( ! str_starts_with( $line, '#' ) ) {
+                                $ip = trim($line);
+                                $converted .= $ip . PHP_EOL;
+                            }
+                        }
+                        $body = $converted;
+                    }
+
+                    if ( $body !== '' ) {
+                        $str = '<?php exit(); ?>' . PHP_EOL . $body;
+                        @wp_delete_file($upload_base . "/ips-{$service}.php");
+                        @file_put_contents($upload_base . "/ips-{$service}.php", $str, LOCK_EX);
+                        BottleUtils::debug_log('writing ip log for ' . $service);
+                    } else {
+                        BottleUtils::debug_log('error: no IP log data and for ' . $service);
+                    }
+                } else {
+                    BottleUtils::debug_log('error retrieving IP log data for ' . $service);
+                }
+            }
         }
     }
 
@@ -249,7 +337,9 @@ class BottleAdminUtils {
     /**
      * processes array of logfile entry lines
      * log file entries are stored in format:
-     * date|IP|reason|path
+     * throttle: date|IP|reason|path
+     * bot: date|IP|User Agent|path|verified
+     * 
      * For efficiency, this will explode lines individually.
      */
     private static function process_data_for_sidecar( $data, $categories = [], $intervals_array = [], $increment = 'hour' ) {
@@ -363,7 +453,9 @@ class BottleAdminUtils {
     }
 
     /**
-     * identify the log files
+     * Identify the log files
+     * 
+     * Note: doesn't filter based on type
      */
     public static function get_log_files() {
         if ( defined('BOTTLE_LOGGING_ENABLED') and BOTTLE_LOGGING_ENABLED ) {
@@ -377,7 +469,7 @@ class BottleAdminUtils {
             $files = glob( $base . '/wordpress-bottle-*.log' );
             foreach ( $files as $file ) {
                 $filename = basename( $file );
-                preg_match( '/wordpress-bottle-(\d{8})\.log/', $filename, $matches );
+                preg_match( '/wordpress-bottle-.*(\d{8})\.log/', $filename, $matches );
                 if ( $matches and sizeof( $matches ) == 2 ) {
                     array_push( $files_array, $file);
                 }
@@ -427,10 +519,13 @@ class BottleAdminUtils {
     private static function format_action_cell($action) {
         switch (strtolower($action)) {
             case 'pass':
-                return '<span style="color: green;"><span class="dashicons dashicons-saved"></span> ' . esc_html__('Pass', 'bottle') . '</span>';
+                return '<span style="color: green;"><span class="dashicons dashicons-yes"></span> ' . esc_html__('Pass', 'bottle') . '</span>';
                 break;
             case 'pow_solved':
                 return '<span style="color: blue;"><span class="dashicons dashicons-calculator"></span> ' . esc_html__('PoW Exclude', 'bottle') . '</span>';
+                break;
+            case 'verified':
+                return '<span style="color: blue;"><span class="dashicons dashicons-yes-alt"></span> ' . esc_html__('Bot Verified', 'bottle') . '</span>';
                 break;
             case 'exclude':
                 return '<span style="color: blue;"><span class="dashicons dashicons-minus"></span> ' . esc_html__('Exclude', 'bottle') . '</span>';
@@ -448,12 +543,17 @@ class BottleAdminUtils {
 
     private static function format_for_reason($data) {
 
+        // concern is that the reason is not enough; need to understand if we decided to throttle or block
+
         switch ($data) {
             case BOTTLE_REASON_HTTP_404s:
-                return '<span style="color: darkorange;">' . esc_html__('Throttle', 'bottle') . ': ' . esc_html__('Request 404s', 'bottle') . '</span>';
+                return '<span style="color: red;">' . esc_html__('Block', 'bottle') . ': ' . esc_html__('Request 404s', 'bottle') . '</span>';
                 break;
             case BOTTLE_REASON_HTTP_RATE:
                 return '<span style="color: darkorange;">' . esc_html__('Throttle', 'bottle') . ': ' . esc_html__('IP Request Rate', 'bottle') . '</span>';
+                break;
+            case BOTTLE_REASON_HTTP_BOT_RATE:
+                return '<span style="color: darkorange;">' . esc_html__('Throttle', 'bottle') . ': ' . esc_html__('Bot Rate', 'bottle') . '</span>';
                 break;
             case BOTTLE_REASON_SESSION_IPS:
                 return '<span style="color: darkorange;">' . esc_html__('Throttle', 'bottle') . ': ' . esc_html__('Session IPs', 'bottle') . '</span>';
@@ -574,6 +674,33 @@ class BottleAdminUtils {
                     $newitem = false;
                     $items = explode('|', $line);
                     switch( sizeof($items) ) {
+
+                        // new version of reqeusts tab format as of 0.2.8
+                        case 9:
+                            $dt = new DateTime( $items[0] );
+                            $dt->setTimezone( wp_timezone() );
+                            $fqdn = '';
+                            // don't perform host lookup if we got multiple IPs back
+                            if (strpos($items[1], ',') === false) {
+                                $fqdn = gethostbyaddr($items[1]);
+                            }
+                            $agent = BottleBot::bot_friendly_name($items[4]);
+                            $host = $fqdn;
+                            $newitem = [
+                                'time'      => '<span style="white-space: nowrap;">' . $dt->format("Y-m-d H:i:s") . '</span>',
+                                'ip'        => $items[1],
+                                'domain'    => $host,
+                                'agent'     => ($agent) ? $agent : $items[4],
+                                'action'    => self::format_action_cell($items[2]),
+                                'path'      => $items[3],
+                                'exclude'   => self::format_cell($items[5]),
+                                'session'   => self::format_cell($items[6]),
+                                'request'   => self::format_cell($items[7]),
+                                'pow'       => self::format_cell($items[8]),
+                            ];
+                            break;
+                        
+                        // temporarily preserving old format used for the requests tab; remove this
                         case 8:
                             $dt = new DateTime( $items[0] );
                             $dt->setTimezone( wp_timezone() );
@@ -588,15 +715,8 @@ class BottleAdminUtils {
                                 'pow'       => self::format_cell($items[7]),
                             ];
                             break;
-                        case 5:
-                            $newitem = [
-                                'time'      => $items[0],
-                                'ip'        => $items[1],
-                                'action'    => $items[2],
-                                'path'      => $items[3],
-                                'steps'     => '<div style="white-space: nowrap;">' . preg_replace('/;/', '<br>', $items[4]) . '</div>',
-                            ];
-                            break;
+                        
+                        // throttle log format
                         case 4:
                             $dt = new DateTime( $items[0] );
                             $dt->setTimezone( wp_timezone() );

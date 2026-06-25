@@ -14,7 +14,7 @@ class BottleTestSessionOverall extends BottleTestSessionBase {
 
 		if ( $this->pipeline->overall_enabled and $this->pipeline->overall_uri_list ) {
 
-			preg_match('/(' . $this->pipeline->overall_uri_list . ')/', $this->pipeline->req_path, $matches, PREG_OFFSET_CAPTURE);
+			preg_match('/(' . $this->pipeline->overall_uri_list . ')/', $this->pipeline->req->path, $matches, PREG_OFFSET_CAPTURE);
 			if ( $matches ) {
                 return parent::should_run();
             } else {
@@ -51,7 +51,7 @@ class BottleTestSessionOverall extends BottleTestSessionBase {
                     $this->result->run_status = BOTTLE_RUN_COMPLETE;
                     $this->pipeline->skip_the_rest = true;                    
                     
-                    $this->result->uri = $this->pipeline->req_path;
+                    $this->result->uri = $this->pipeline->req->path;
                 }
                 $overall_count = intval($overall_count) + 1;
                 // tracking
