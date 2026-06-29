@@ -129,9 +129,9 @@ class BottleUtils {
         return $writeable;
     }
 
-    public static function log( $ip, $reason, $path ) {
+    public static function log( $ip, $ua, $bot, $verified, $reason, $path ) {
         if ( defined('BOTTLE_LOGGING_ENABLED') and BOTTLE_LOGGING_ENABLED ) {
-            $str = implode('|', [ $ip, $reason, $path ]);
+            $str = implode('|', [ $ip, $reason, $path, $ua, ($bot) ? 'bot' : '', ($verified) ? 'verified' : '' ]);
             $logpath = self::get_log_file_path();
             self::log_string( $str, $logpath );
         }
@@ -517,6 +517,13 @@ class BottleRequest {
                 }
             }
 		}
+
+        // if a user agent is blank, we assume it's a bot
+        if ( $this->user_agent === '' ) {
+            $this->user_agent = '[Blank]';
+            $this->is_bot = true;
+            $this->agent_token = '[blank]';
+        }
 
         return true;
     }

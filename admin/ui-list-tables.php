@@ -158,6 +158,8 @@ class Bottle_Throttle_List extends Bottle_List {
         return [
             'time'      => esc_html__('Time', 'bottle'),
             'ip'        => esc_html__('IP', 'bottle'),
+            'ua'        => esc_html__('User Agent', 'bottle'),
+            'bot'       => esc_html__('Bot', 'bottle'),
             'action'    => esc_html__('Action', 'bottle'),
             'path'      => esc_html__('Path', 'bottle'),
         ];

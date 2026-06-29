@@ -9,6 +9,10 @@ class BottleBot {
     // key is bot list name, value is url and list type
     private static $bot_verification_lists = [
         // bots
+        'apple'                         =>  [
+                                            'url'   => 'https://search.developer.apple.com/applebot.json',
+                                            'type'  => 'json'
+                                        ],
         'meta'                          =>  [
                                             'url'   => 'https://www.facebook.com/peering/geofeed',
                                             'type'  => 'csv'
@@ -44,6 +48,19 @@ class BottleBot {
                                             'type'  => 'json'
                                         ],
 
+        // ai bots
+        'oai-gptbot'                    =>  [
+                                            'url'   => 'https://openai.com/gptbot.json',
+                                            'type'  => 'json'
+                                        ],
+        'oai-chatgpt-user'              =>  [
+                                            'url'   => 'https://openai.com/chatgpt-user.json',
+                                            'type'  => 'json'
+                                        ],
+        'oai-searchbot'                 =>  [
+                                            'url'   => 'https://openai.com/searchbot.json',
+                                            'type'  => 'json'
+                                        ],
         // monitoring
         'pingdom'                       =>  [
                                             'url'   => 'https://my.pingdom.com/probes/ipv4',
@@ -69,11 +86,18 @@ class BottleBot {
         'pingdom'                       => ['pingdom'],
 
         // bots
+        'applebot'                      => ['apple'],
         'ahrefsbot'                     => ['ahrefs-bot'],
         'bingbot'                       => ['bing'],
         'google'                        => ['google-common', 'google-special', 'google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
         'facebookexternal'              => ['meta'],
         'meta-external'                 => ['meta'],
+        'meta-webindexer'               => ['meta'],
+
+        // ai bots
+        'gptbot'                        => ['oai-gptbot'],
+        'chatgpt-user'                  => ['oai-chatgpt-user'],
+        'oai-searchbot'                 => ['oai-searchbot'],
         
         // testing only
         'nark'                          => ['nark'],
@@ -84,30 +108,44 @@ class BottleBot {
 
         // crawler and ai bots
         'ahrefsbot'                     => 'Ahrefs Bot',
+        'amazonbot'                     => 'Amazon Bot',
         'amzn-searchbot'                => 'Amazon Search Bot',
+        'amzn-user'                     => 'Amazon User Bot',
         'applebot'                      => 'Apple Bot',
         'baiduspider'                   => 'Baidu Spider',
         'barkrowler'                    => 'Barkrowler',
         'bingbot'                       => 'Bing',
         'bytedance'                     => 'Bytedance',
-        'chatgpt'                       => 'ChatGPT',
+        'censysinspect'                 => 'Censys Inspect',                    // https://docs.censys.com/docs/opt-out-of-data-collection
+
+        // open ai
+        'gptbot'                        => 'OpenAI ChatGPT Bot',
+        'chatgpt-user'                  => 'OpenAI ChatGPT User',
+        'oai-searchbot'                 => 'OpenAI SearchBot',
+
         'claudebot'                     => 'ClaudeBot',
         'cms-checker'                   => 'CMS Checker',
         'cortex-xpanse'                 => 'Cortex Xpanse',
         'dotbot'                        => 'DotBot',
         'duckduckgo'                    => 'DuckDuckGo',
         'facebookexternal'              => 'Facebook External',
+        'genomecrawler'                 => 'Nokia Deepfield Genome Crawler',
         'google'                        => 'Google',
         'gptbot'                        => 'GPTBot',
         'linkcheck'                     => 'LinkCheck',
         'meta-external'                 => 'Meta External',
+        'meta-webindexer'               => 'Meta Web Indexer',
         'msnbot'                        => 'MSN',
         'muckrack'                      => 'MuckRack',
         'oai-searchbot'                 => 'OpenAI',
         'ottokit'                       => 'Otto Kit',
         'perplexity'                    => 'PerplexityBot',
         'petalbot'                      => 'PetalBot',
+        'pinterestbot'                  => 'Pinterestbot',
+        'screaming frog'                => 'Screaming Frog SEO',
         'semrushbot'                    => 'SEM Rush',
+        'slackbot'                      => 'SlackBot',
+        'slack-imgproxy'                => 'SlackBot Image Proxy',
         'sleepbot'                      => 'Sleep Bot',
         'slurp'                         => 'Slurp',
         'sogou'                         => 'Sogou',
@@ -121,6 +159,9 @@ class BottleBot {
         'curl'                          => 'curl',
         'go-http-client'                => 'Go HTTP Client',
         'python'                        => 'python',
+
+        // known malicious bots
+        'libredtail-http'               => '',
 
         // infrastructure bots that we want to exclude from processing
         'pingdom'                       => 'Pingdom',

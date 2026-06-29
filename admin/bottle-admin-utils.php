@@ -137,7 +137,7 @@ class BottleAdminUtils {
      * type parameter allows this to filter, such as 'bot' sidecars only.
      */
     public static function get_stats_for_metrics( $type = '' ) {
-        $files = self::get_log_files();
+        $files = self::get_log_files( $type );
                 
         $categories = [];
         $intervals_array = [];
@@ -155,17 +155,52 @@ class BottleAdminUtils {
             for ( $i = $start; $i <= $end; $i++ ) {
                 $file = $files[$i];
 
-                // filter log files by type
-                // wordpress-bottle-[date]
-                // wordpress-bottle-bot-[date]
-                preg_match( '/wordpress-bottle-([A-Za-z]*)-?(\d{8})\.log/', $file, $matches );
-                if ( $matches and sizeof( $matches ) == 3 ) {
-                    if ($matches[1] != $type) {
-                        continue;
+
+                $data_obj = self::get_sidecar_from_log_file( $file );
+                $obj = [];
+                
+                // reprocess data to collapse version numbers
+                if ( $data_obj and array_key_exists('intervals', $data_obj) and array_key_exists('categories', $data_obj) ) {
+                    $reprocess_obj = [];
+                    $reprocess_categories = [];
+                    foreach ($data_obj['intervals'] as $date => $intervals) {
+                        $reprocess_intervals = [];
+                        foreach ($intervals as $interval => $value) {
+                            // preserve count and adjusted date
+                            if ( $interval === 'count' or $interval === 'adj_date' ) {
+                                $reprocess_intervals[$interval] = $value;
+                            
+                            // collapse all other categories by simplifying version numbers
+                            } else {
+                                
+                                // todo better way to distinguish that 404 isn't a version number
+                                $newinterval = $interval;
+                                if ($interval !== '404s') {
+                                    $newinterval = preg_replace('/(\d+\.)?(\d+\.)?(\*|\d+)/', '*', $interval);
+                                }
+
+                                //echo $interval . ' -> ' . $newinterval . ' count: ' . $value . '<br>';
+                                if ( ! array_key_exists($newinterval, $reprocess_intervals)) {
+                                    $reprocess_intervals[$newinterval] = 0;
+                                }
+                                $reprocess_intervals[$newinterval] += $value;
+                            
+                                if ( ! array_key_exists($newinterval, $reprocess_categories)) {
+                                    $reprocess_categories[$newinterval] = 0;
+                                }
+                                $reprocess_categories[$newinterval] += $value;
+                            }
+                        }
+
+                        $reprocess_obj[$date] = $reprocess_intervals;
                     }
+
+                    $obj = [
+                        'categories'    =>  $reprocess_categories,
+                        'intervals'     =>  $reprocess_obj,
+                    ];                    
                 }
 
-                $obj = self::get_sidecar_from_log_file( $file );
                 if ( $obj and array_key_exists('intervals', $obj) ) {
                     $intervals_array = array_merge( $intervals_array, $obj['intervals']);
                 }
@@ -178,6 +213,8 @@ class BottleAdminUtils {
                     }
                 }
             }
+
+            asort($categories);
 
             $now = new DateTime('now');
             $now_format = $now->format('Y-m-d H') . ':00';
@@ -248,57 +285,62 @@ class BottleAdminUtils {
                 if ( ! array_key_exists('url', $obj) or ! array_key_exists('type', $obj) ) {
                     continue;
                 }
-                $response = wp_remote_get( $obj['url'] );
-                $code = wp_remote_retrieve_response_code( $response );
-                if ( $code == 200 ) {
-                    $body = wp_remote_retrieve_body( $response );
+                $response = wp_remote_get( $obj['url'], [ 'timeout' => 3 ] );
+                if ( ! is_wp_error($response)) {
+                    $code = wp_remote_retrieve_response_code( $response );
+                    if ( $code == 200 ) {
+                        $body = wp_remote_retrieve_body( $response );
 
-                    if ( $obj['type'] == 'json' ) {
-                        $converted = '';
-                        $json = json_decode( $body );
-                        foreach ( $json->prefixes as $line ) {
-                            if (property_exists( $line, 'ipv4Prefix' )) {
-                                $converted .= $line->ipv4Prefix . PHP_EOL;
+                        if ( $obj['type'] == 'json' ) {
+                            $converted = '';
+                            $json = json_decode( $body );
+                            foreach ( $json->prefixes as $line ) {
+                                if (property_exists( $line, 'ipv4Prefix' )) {
+                                    $converted .= $line->ipv4Prefix . PHP_EOL;
+                                }
                             }
-                        }
-                        $body = $converted;
+                            $body = $converted;
 
-                    // meta is csv: ip,country,region,city
-                    } else if ( $obj['type'] == 'csv' ) {
-                        $converted = '';
-                        foreach(preg_split("/((\r?\n)|(\r\n?))/", $body) as $line){
-                            if ( ! str_starts_with( $line, '#' ) ) {
-                                $comma_pos = strpos( $line, ',' );
-                                $ip = substr( $line, 0, $comma_pos );
-                                // only want ipv4 for now
-                                if ( ! strpos($ip, ':') ) {
+                        // meta is csv: ip,country,region,city
+                        } else if ( $obj['type'] == 'csv' ) {
+                            $converted = '';
+                            foreach(preg_split("/((\r?\n)|(\r\n?))/", $body) as $line){
+                                if ( ! str_starts_with( $line, '#' ) ) {
+                                    $comma_pos = strpos( $line, ',' );
+                                    $ip = substr( $line, 0, $comma_pos );
+                                    // only want ipv4 for now
+                                    if ( ! strpos($ip, ':') ) {
+                                        $converted .= $ip . PHP_EOL;
+                                    }
+                                }
+                            }
+                            $body = $converted;
+
+                        } else if ( $obj['type'] == 'text' ) {
+                            $converted = '';
+                            foreach(preg_split("/((\r?\n)|(\r\n?))/", $body) as $line){
+                                if ( ! str_starts_with( $line, '#' ) ) {
+                                    $ip = trim($line);
                                     $converted .= $ip . PHP_EOL;
                                 }
                             }
+                            $body = $converted;
                         }
-                        $body = $converted;
 
-                    } else if ( $obj['type'] == 'text' ) {
-                        $converted = '';
-                        foreach(preg_split("/((\r?\n)|(\r\n?))/", $body) as $line){
-                            if ( ! str_starts_with( $line, '#' ) ) {
-                                $ip = trim($line);
-                                $converted .= $ip . PHP_EOL;
-                            }
+                        if ( $body !== '' ) {
+                            $str = '<?php exit(); ?>' . PHP_EOL . $body;
+                            @wp_delete_file($upload_base . "/ips-{$service}.php");
+                            @file_put_contents($upload_base . "/ips-{$service}.php", $str, LOCK_EX);
+                            BottleUtils::debug_log('writing ip log for ' . $service);
+                        } else {
+                            BottleUtils::debug_log('error: no IP log data and for ' . $service);
                         }
-                        $body = $converted;
-                    }
-
-                    if ( $body !== '' ) {
-                        $str = '<?php exit(); ?>' . PHP_EOL . $body;
-                        @wp_delete_file($upload_base . "/ips-{$service}.php");
-                        @file_put_contents($upload_base . "/ips-{$service}.php", $str, LOCK_EX);
-                        BottleUtils::debug_log('writing ip log for ' . $service);
                     } else {
-                        BottleUtils::debug_log('error: no IP log data and for ' . $service);
+                        BottleUtils::debug_log('error retrieving IP log data for ' . $service . ' response code: ' . $code);
                     }
                 } else {
-                    BottleUtils::debug_log('error retrieving IP log data for ' . $service);
+                    $error_message = $response->get_error_message();
+                    BottleUtils::debug_log('error retrieving IP log data for ' . $service . ' error message: ' . $error_message);
                 }
             }
         }
@@ -457,7 +499,7 @@ class BottleAdminUtils {
      * 
      * Note: doesn't filter based on type
      */
-    public static function get_log_files() {
+    public static function get_log_files( $type = '' ) {
         if ( defined('BOTTLE_LOGGING_ENABLED') and BOTTLE_LOGGING_ENABLED ) {
             $files_array = [];
             $base = '';
@@ -469,9 +511,11 @@ class BottleAdminUtils {
             $files = glob( $base . '/wordpress-bottle-*.log' );
             foreach ( $files as $file ) {
                 $filename = basename( $file );
-                preg_match( '/wordpress-bottle-.*(\d{8})\.log/', $filename, $matches );
-                if ( $matches and sizeof( $matches ) == 2 ) {
-                    array_push( $files_array, $file);
+                preg_match( '/wordpress-bottle-([A-Za-z]*)-?(\d{8})\.log/', $filename, $matches );
+                if ( $matches and sizeof( $matches ) == 3 ) {
+                    if ( $type === $matches[1] ) {
+                        array_push( $files_array, $file);
+                    }
                 }
             }
             return $files_array;
@@ -685,12 +729,17 @@ class BottleAdminUtils {
                                 $fqdn = gethostbyaddr($items[1]);
                             }
                             $agent = BottleBot::bot_friendly_name($items[4]);
+                            $agent = self::truncate_string_left( $agent, 15 );
                             $host = $fqdn;
+
+                            // truncate for tooltip
+                            $host = self::truncate_string_right( $host, 15 );
+
                             $newitem = [
                                 'time'      => '<span style="white-space: nowrap;">' . $dt->format("Y-m-d H:i:s") . '</span>',
                                 'ip'        => $items[1],
-                                'domain'    => $host,
-                                'agent'     => ($agent) ? $agent : $items[4],
+                                'domain'    => '<span style="white-space: nowrap;" title="' . $fqdn . '">' . $host . '</span>',
+                                'agent'     => '<span title="' . $items[4] . '">' . $agent . '</span>',
                                 'action'    => self::format_action_cell($items[2]),
                                 'path'      => $items[3],
                                 'exclude'   => self::format_cell($items[5]),
@@ -716,13 +765,31 @@ class BottleAdminUtils {
                             ];
                             break;
                         
-                        // throttle log format
+                        // old throttle log format
                         case 4:
                             $dt = new DateTime( $items[0] );
                             $dt->setTimezone( wp_timezone() );
                             $newitem = [
                                 'time'      => '<span style="white-space: nowrap;">' . $dt->format("Y-m-d H:i:s") . '</span>',
                                 'ip'        => $items[1],
+                                'action'    => self::format_for_reason($items[2]),
+                                'path'      => $items[3],
+                            ];
+                            break;
+                        // new throttle log format
+                        case 7:
+                            $dt = new DateTime( $items[0] );
+                            $dt->setTimezone( wp_timezone() );
+                            $botstr = '';
+                            if ($items[5]) {
+                                $botstr = (($items[5] === 'bot') ? 'Bot' : '') . (($items[6]) ? ' (verified)' : '');
+                            }
+                            $ua = self::truncate_string_left($items[4], 30);
+                            $newitem = [
+                                'time'      => '<span style="white-space: nowrap;">' . $dt->format("Y-m-d H:i:s") . '</span>',
+                                'ip'        => $items[1],
+                                'ua'        => '<span style="white-space: nowrap;" title="' . $items[4] . '">' . $ua . '</span>',
+                                'bot'       => $botstr,
                                 'action'    => self::format_for_reason($items[2]),
                                 'path'      => $items[3],
                             ];
@@ -736,5 +803,21 @@ class BottleAdminUtils {
             }
         }
         return $output;
+    }
+
+    public static function truncate_string_right( $string, $max ) {
+        $len = strlen($string);
+        if ( $len > $max ) {
+            $string = '...' . substr($string, $len - $max);
+        }
+        return $string;
+    }
+
+    public static function truncate_string_left( $string, $max ) {
+        $len = strlen($string);
+        if ( $len > $max ) {
+            $string = substr($string, 0, $max) . '...';
+        }
+        return $string;
     }
 }

@@ -65,13 +65,21 @@ class BottleSettingsUI {
     {
 
         // back door action=rebuild to manually rebuild the sidecars from the settings page
+        // and action=ip to manually refresh the IP address lists
         $query = array_key_exists('QUERY_STRING', $_SERVER) ? sanitize_text_field(wp_unslash($_SERVER['QUERY_STRING'])) : '';
-        preg_match('/(action=rebuild)/', $query, $query_matches, PREG_OFFSET_CAPTURE);
-        if ( $query_matches ) {
-            $files = BottleAdminUtils::get_log_files();
-            foreach ($files as $file) {
-                BottleUtils::debug_log('building sidecar for ' . $file);
-                BottleAdminUtils::build_log_sidecar($file);
+        preg_match('/action=(rebuild|ip)/', $query, $query_matches, PREG_OFFSET_CAPTURE);
+        if ( $query_matches and sizeof($query_matches) == 2 ) {
+            switch($query_matches[1][0]) {
+                case 'rebuild':
+                    $files = array_merge( BottleAdminUtils::get_log_files(), BottleAdminUtils::get_log_files('bot') );
+                    foreach ($files as $file) {
+                        BottleUtils::debug_log('building sidecar for ' . $file);
+                        BottleAdminUtils::build_log_sidecar($file);
+                    }
+                    break;
+                case 'ip':
+                    BottleAdminUtils::build_ip_lists();
+                    break;
             }
         }
 
@@ -234,7 +242,7 @@ class BottleSettingsUI {
 
                 const fierycolors = [
                     [0, 'rgb(240, 240, 240)'],
-                    [0.1, 'rgb(255, 255, 0)'],
+                    [0.01, 'rgb(255, 255, 0)'],
                     [0.5, 'rgb(255, 0, 0)'],
                     [1, 'rgb(0, 0, 0)'],
                 ];
@@ -364,7 +372,7 @@ class BottleSettingsUI {
 
                 const bot_fierycolors = [
                     [0, 'rgb(240, 240, 240)'],
-                    [0.1, 'rgb(255, 255, 0)'],
+                    [0.01, 'rgb(255, 255, 0)'],
                     [0.5, 'rgb(255, 0, 0)'],
                     [1, 'rgb(0, 0, 0)'],
                 ];
@@ -667,7 +675,7 @@ sub vcl_deliver {
                     <div class="bottle-settings-box">
                         <h2>
                             <?php esc_html_e('Throttle Metrics', 'bottle') ?>
-                            <div id="bottle-log-spinner" class="spinner-grow spinner-grow-sm text-secondary ms-auto" style="display: none; margin-bottom: 0.2em;" role="status" aria-hidden="true"></div>
+                            <!--<div id="bottle-metrics-spinner" class="spinner-grow spinner-grow-sm text-secondary ms-auto" style="display: none; margin-bottom: 0.2em;" role="status" aria-hidden="true"></div>-->
                         </h2>
                         <p>
                             <?php esc_html_e(

@@ -4,7 +4,7 @@ Author URI:             https://www.tecture.com
 Requires at least:      6.7
 Requires PHP:           7.4
 Tested up to:           7.0
-Stable tag:             0.2.8
+Stable tag:             0.2.9
 License:                GPLv3 or later
 License URI:            https://www.gnu.org/licenses/gpl-3.0.html
 Tags:                   bot, security, firewall, throttle
@@ -87,6 +87,16 @@ Today, we run it on all of our sites. We find it protects them while minimizing 
 14. The Proof-of-Work presented to throttled clients.
 
 == Changelog ==
+
+= 0.2.9 =
+* Added more user agents and IP lookups
+* Added user agent to throttle log file
+* Added user agent to Log tab
+* Enhanced log displays with truncation of long FQDNs and user agents and tooltips
+* Treat blank user agent as a bot
+* Fixed metrics sorting
+* Improved metrics colorscale to make small quantities more visible
+* Improved metrics display by consolidating similar user agents with slightly different version numbers
 
 = 0.2.8 =
 * Added three new tests:
