@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv3 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Bottle 0.2.9\n"
+"Project-Id-Version: Bottle 0.3.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/bottle\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-06-28T18:23:59+00:00\n"
+"POT-Creation-Date: 2026-06-29T20:22:59+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.7.1\n"
 "X-Domain: bottle\n"
@@ -31,133 +31,133 @@ msgstr ""
 msgid "benrowland"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:570
+#: admin/bottle-admin-utils.php:566
 msgid "Pass"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:573
+#: admin/bottle-admin-utils.php:569
 msgid "PoW Exclude"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:576
+#: admin/bottle-admin-utils.php:572
 msgid "Bot Verified"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:579
+#: admin/bottle-admin-utils.php:575
 #: admin/class-settings.php:75
 #: admin/ui-list-tables.php:136
 msgid "Exclude"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:582
-#: admin/bottle-admin-utils.php:601
-#: admin/bottle-admin-utils.php:604
-#: admin/bottle-admin-utils.php:607
-#: admin/bottle-admin-utils.php:610
-#: admin/bottle-admin-utils.php:613
+#: admin/bottle-admin-utils.php:578
+#: admin/bottle-admin-utils.php:597
+#: admin/bottle-admin-utils.php:600
+#: admin/bottle-admin-utils.php:603
+#: admin/bottle-admin-utils.php:606
+#: admin/bottle-admin-utils.php:609
 msgid "Throttle"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:585
-#: admin/bottle-admin-utils.php:598
+#: admin/bottle-admin-utils.php:581
+#: admin/bottle-admin-utils.php:594
 msgid "Block"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:598
+#: admin/bottle-admin-utils.php:594
 msgid "Request 404s"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:601
+#: admin/bottle-admin-utils.php:597
 msgid "IP Request Rate"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:604
+#: admin/bottle-admin-utils.php:600
 msgid "Bot Rate"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:607
+#: admin/bottle-admin-utils.php:603
 msgid "Session IPs"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:610
+#: admin/bottle-admin-utils.php:606
 msgid "Session Rate"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:613
+#: admin/bottle-admin-utils.php:609
 msgid "Session Overall"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:616
+#: admin/bottle-admin-utils.php:612
 #: admin/ui-list-tables.php:139
 msgid "PoW"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:616
+#: admin/bottle-admin-utils.php:612
 msgid "Solved"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:626
+#: admin/bottle-admin-utils.php:622
 #: admin/ui-list-tables.php:131
 #: admin/ui-list-tables.php:160
 #: admin/ui-list-tables.php:214
 msgid "IP"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:629
+#: admin/bottle-admin-utils.php:625
 msgid "URL"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:632
+#: admin/bottle-admin-utils.php:628
 msgid "Authenticated"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:635
+#: admin/bottle-admin-utils.php:631
 msgid "Per IP"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:638
+#: admin/bottle-admin-utils.php:634
 msgid "Request Rate"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:641
+#: admin/bottle-admin-utils.php:637
 msgid "Overall"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:644
+#: admin/bottle-admin-utils.php:640
 msgid "Rate Per IP"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:647
+#: admin/bottle-admin-utils.php:643
 msgid "Static 404"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:657
-#: admin/ui-settings.php:656
+#: admin/bottle-admin-utils.php:653
+#: admin/ui-settings.php:661
 msgid "disabled"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:660
-#: admin/ui-settings.php:661
+#: admin/bottle-admin-utils.php:656
+#: admin/ui-settings.php:666
 msgid "skipped"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:663
-#: admin/ui-settings.php:659
+#: admin/bottle-admin-utils.php:659
+#: admin/ui-settings.php:664
 msgid "throttle"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:666
-#: admin/ui-settings.php:660
+#: admin/bottle-admin-utils.php:662
+#: admin/ui-settings.php:665
 msgid "block"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:669
-#: admin/ui-settings.php:658
+#: admin/bottle-admin-utils.php:665
+#: admin/ui-settings.php:663
 msgid "exclude"
 msgstr ""
 
-#: admin/bottle-admin-utils.php:672
-#: admin/ui-settings.php:657
+#: admin/bottle-admin-utils.php:668
+#: admin/ui-settings.php:662
 msgid "pass"
 msgstr ""
 
@@ -177,7 +177,7 @@ msgstr ""
 #: admin/class-settings.php:68
 #: admin/class-settings.php:78
 #: admin/class-settings.php:89
-#: admin/ui-settings.php:498
+#: admin/ui-settings.php:503
 msgid "Enabled"
 msgstr ""
 
@@ -394,6 +394,7 @@ msgstr ""
 
 #: admin/ui-list-tables.php:133
 #: admin/ui-list-tables.php:161
+#: admin/ui-list-tables.php:246
 msgid "User Agent"
 msgstr ""
 
@@ -417,229 +418,244 @@ msgid "Request"
 msgstr ""
 
 #: admin/ui-list-tables.php:162
+#: admin/ui-list-tables.php:247
 msgid "Bot"
 msgstr ""
 
 #: admin/ui-list-tables.php:184
 #: admin/ui-list-tables.php:213
+#: admin/ui-list-tables.php:245
 msgid "Count"
 msgstr ""
 
-#: admin/ui-settings.php:40
-#: admin/ui-settings.php:461
+#: admin/ui-list-tables.php:248
+msgid "Verified"
+msgstr ""
+
+#: admin/ui-settings.php:41
+#: admin/ui-settings.php:466
 msgid "Bottle Settings"
 msgstr ""
 
-#: admin/ui-settings.php:432
+#: admin/ui-settings.php:434
 #: bottle.php:147
 msgid "Settings"
 msgstr ""
 
-#: admin/ui-settings.php:436
-#: admin/ui-settings.php:645
+#: admin/ui-settings.php:438
+#: admin/ui-settings.php:650
 msgid "Requests"
 msgstr ""
 
-#: admin/ui-settings.php:441
+#: admin/ui-settings.php:443
 msgid "Metrics"
 msgstr ""
 
-#: admin/ui-settings.php:444
+#: admin/ui-settings.php:446
 msgid "Log"
 msgstr ""
 
-#: admin/ui-settings.php:447
-#: admin/ui-settings.php:719
+#: admin/ui-settings.php:449
+#: admin/ui-settings.php:724
+msgid "UAs"
+msgstr ""
+
+#: admin/ui-settings.php:452
+#: admin/ui-settings.php:739
 msgid "Paths"
 msgstr ""
 
-#: admin/ui-settings.php:450
-#: admin/ui-settings.php:734
+#: admin/ui-settings.php:455
+#: admin/ui-settings.php:754
 msgid "IPs"
 msgstr ""
 
-#: admin/ui-settings.php:454
+#: admin/ui-settings.php:459
 msgid "Docs"
 msgstr ""
 
-#: admin/ui-settings.php:466
+#: admin/ui-settings.php:471
 msgid "Bottle is a bot throttle that can help protect WordPress sites from attacks. Bottle uses a JWT-based session as one measure of bot activity, and uses cache/transients to track other activity. When a persistent object cache is available, Bottle will use its wp_cache_incr method. Otherwise, Bottle will fall back to use get_transient and set_transient functions, which reduces its performance. Bottle is not a firewall and will not block or sanitize malicious attacks. However, since such attacks are typically performed in large quantities, Bottle can be effective at slowing them. All Bottle throttles are temporary and are released after their respective measurement time windows."
 msgstr ""
 
-#: admin/ui-settings.php:478
+#: admin/ui-settings.php:483
 msgid "Latest Activity:"
 msgstr ""
 
-#: admin/ui-settings.php:479
+#: admin/ui-settings.php:484
 msgid "Rate:"
 msgstr ""
 
-#: admin/ui-settings.php:480
+#: admin/ui-settings.php:485
 msgid "Current Time"
 msgstr ""
 
-#: admin/ui-settings.php:488
+#: admin/ui-settings.php:493
 msgid "Client IP Address:"
 msgstr ""
 
-#: admin/ui-settings.php:490
+#: admin/ui-settings.php:495
 msgid "The client IP address is displayed to make sure Bottle can appropriately perform its measurement on the correct IP. When a website is configured behind a proxy, Bottle relies on both REMOTE_ADDR and HTTP_X_FORWARDED_FOR to identify a connecting client's IP address. If this IP address is blank or incorrect, do not enable Bottle, and please review your site's configuration. Bottle does not rely solely on HTTP_X_FORWARDED_FOR because it can be easily spoofed."
 msgstr ""
 
-#: admin/ui-settings.php:495
+#: admin/ui-settings.php:500
 msgid "Object Cache:"
 msgstr ""
 
-#: admin/ui-settings.php:502
+#: admin/ui-settings.php:507
 msgid "Disabled"
 msgstr ""
 
-#: admin/ui-settings.php:505
+#: admin/ui-settings.php:510
 msgid "Important: an object cache such as Redis is recommended for performance."
 msgstr ""
 
-#: admin/ui-settings.php:526
+#: admin/ui-settings.php:531
 msgid "To use Bottle in a varnish cache configuration, adjustments must be made to the vcl to pass the bottle cookies to and from the backend without impacting the hash algorithm so that varnish will continue to cache static pages. Without implementing this, every static page request made to a varnish-cached site will break through the cache due to the set-cookie being performed on each response. While this provides the throttling benefits of Bottle, it negates the benefits of using varnish. With this adjustment, we allow varnish to take on all traffic, and only requests for non-cached pages will head to the backend and will filter through Bottle. This is useful in a situation where a large volume of 404 requests are being made, or when a site has a very large number of uncached pages."
 msgstr ""
 
-#: admin/ui-settings.php:649
+#: admin/ui-settings.php:654
 msgid "This is a live view of all requests to WordPress. Its purpose is to help you to configure Bottle's throttle settings. Once configured, please disable the \"Request Logging Enabled\" setting, as this feature writes each request to a log file. Each of the tests under Exclude, Session, and Request correspond to settings. Each can be enabled or disabled."
 msgstr ""
 
-#: admin/ui-settings.php:656
+#: admin/ui-settings.php:661
 msgid "indicates that a test has been disabled in settings"
 msgstr ""
 
-#: admin/ui-settings.php:657
+#: admin/ui-settings.php:662
 msgid "indicates that the test has run and Bottle is measuring the request, but it hasn't triggered a threshold that would cause throttling"
 msgstr ""
 
-#: admin/ui-settings.php:658
+#: admin/ui-settings.php:663
 msgid "indicates that the request matches exclusion criteria and Bottle did not process it"
 msgstr ""
 
-#: admin/ui-settings.php:659
+#: admin/ui-settings.php:664
 msgid "indicates that the request exceeded the throttle criteria for a test"
 msgstr ""
 
-#: admin/ui-settings.php:660
+#: admin/ui-settings.php:665
 msgid "indicates that the request has been blocked by Bottle"
 msgstr ""
 
-#: admin/ui-settings.php:661
+#: admin/ui-settings.php:666
 msgid "indicates that the test was skipped due to a prior test being triggered (either exclude or throttle)"
 msgstr ""
 
-#: admin/ui-settings.php:662
+#: admin/ui-settings.php:667
 msgid "solved"
 msgstr ""
 
-#: admin/ui-settings.php:662
+#: admin/ui-settings.php:667
 msgid "verified"
 msgstr ""
 
-#: admin/ui-settings.php:662
+#: admin/ui-settings.php:667
 msgid "indicates that the proof-of-work (PoW) has been solved (or verified from the user's session), allowing the request to pass through without throttling or measurement"
 msgstr ""
 
-#: admin/ui-settings.php:663
+#: admin/ui-settings.php:668
 msgid "bot verified"
 msgstr ""
 
-#: admin/ui-settings.php:663
+#: admin/ui-settings.php:668
 msgid "indicates that the bot request's IP address was verified against an authoritative list of bot IPs"
 msgstr ""
 
-#: admin/ui-settings.php:676
+#: admin/ui-settings.php:681
 msgid "Throttle Metrics"
 msgstr ""
 
-#: admin/ui-settings.php:680
+#: admin/ui-settings.php:685
 msgid "This is a heatmap showing the throttle actions performed by Bottle, grouped hourly."
 msgstr ""
 
-#: admin/ui-settings.php:689
+#: admin/ui-settings.php:694
 msgid "Bot Metrics"
 msgstr ""
 
-#: admin/ui-settings.php:692
+#: admin/ui-settings.php:697
 msgid "This is a heatmap showing bot activity, grouped hourly. Note that malicious bots will likely forge their user agent. Bots for which Bottle has verified the IP address will be indicated as \"Verified\"."
 msgstr ""
 
-#: admin/ui-settings.php:702
+#: admin/ui-settings.php:707
 msgid "Throttle Log"
 msgstr ""
 
-#: admin/ui-settings.php:706
+#: admin/ui-settings.php:711
 msgid "This is a live view of all throttle-related actions taken by Bottle. It is not a view of all requests. An all requests view can be enabled for configuration/debugging purposes by enabling \"Request Logging Enabled.\" The actions logged here are Throttle or proof-of-work (PoW), if enabled."
 msgstr ""
 
-#: admin/ui-settings.php:723
+#: admin/ui-settings.php:728
+msgid "This is a live view of all throttled User Agents (last 1000 throttle log entries)."
+msgstr ""
+
+#: admin/ui-settings.php:743
 msgid "This is a live view of all throttled paths (last 1000 throttle log entries)."
 msgstr ""
 
-#: admin/ui-settings.php:738
+#: admin/ui-settings.php:758
 msgid "This is a live view of all throttled IPs (last 1000 throttle log entries)."
 msgstr ""
 
-#: admin/ui-settings.php:775
+#: admin/ui-settings.php:795
 msgid "Not numeric"
 msgstr ""
 
-#: admin/ui-settings.php:797
+#: admin/ui-settings.php:817
 msgid "Error: please specify a path outside of wp-content directory"
 msgstr ""
 
-#: admin/ui-settings.php:812
+#: admin/ui-settings.php:832
 msgid "Path error"
 msgstr ""
 
-#: admin/ui-settings.php:879
+#: admin/ui-settings.php:899
 msgid "Default"
 msgstr ""
 
-#: admin/ui-settings.php:932
+#: admin/ui-settings.php:952
 msgid "Error writing Bottle settings file; mu-plugin will not function"
 msgstr ""
 
 #. translators: number of total throttle actions logged. Example: 12 throttle actions.
-#: admin/ui-settings.php:994
+#: admin/ui-settings.php:1014
 msgid "%s throttle actions"
 msgstr ""
 
 #. translators: number of throttled requests per second. Example: 12 throttle requests/second.
-#: admin/ui-settings.php:997
+#: admin/ui-settings.php:1017
 msgid "%s throttle requests/second"
 msgstr ""
 
 #. translators: hour or hours elapsed
-#: admin/ui-settings.php:1002
+#: admin/ui-settings.php:1022
 msgid "%s hour"
 msgid_plural "%s hours"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: minute or minutes elapsed
-#: admin/ui-settings.php:1004
+#: admin/ui-settings.php:1024
 msgid "%s minute"
 msgid_plural "%s minutes"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: second or seconds elapsed
-#: admin/ui-settings.php:1006
+#: admin/ui-settings.php:1026
 msgid "%s second"
 msgid_plural "%s seconds"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: last number of throttle actions recorded over a timeframe, 2: timeframe, 3: start date, 4: end date
-#: admin/ui-settings.php:1010
+#: admin/ui-settings.php:1030
 msgid "Last %1$s throttle actions over %2$s (%3$s - %4$s)"
 msgstr ""
 
 #. translators: number of requests displayed in a list
-#: admin/ui-settings.php:1020
+#: admin/ui-settings.php:1040
 msgid "%s request"
 msgid_plural "%s requests"
 msgstr[0] ""

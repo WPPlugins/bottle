@@ -26,6 +26,7 @@ class BottleSettingsUI {
         add_action( 'wp_ajax_bottle_log_list_refresh',          [$this, 'ajax_log_list_refresh'] );
         add_action( 'wp_ajax_bottle_paths_list_refresh',        [$this, 'ajax_paths_list_refresh'] );
         add_action( 'wp_ajax_bottle_ips_list_refresh',          [$this, 'ajax_ips_list_refresh'] );
+        add_action( 'wp_ajax_bottle_uas_list_refresh',          [$this, 'ajax_uas_list_refresh'] );
         add_action( 'wp_ajax_bottle_stats_refresh',             [$this, 'ajax_stats_refresh'] );
     }
 
@@ -445,6 +446,9 @@ class BottleSettingsUI {
                     <button class="nav-link" id="log-tab" data-bs-toggle="tab" data-bs-target="#log" type="button" role="tab" aria-controls="log" aria-selected="false"><?php esc_html_e('Log', 'bottle') ?></button>
                 </li>
                 <li class="bottle nav-item" role="presentation">
+                    <button class="nav-link" id="uas-tab" data-bs-toggle="tab" data-bs-target="#uas" type="button" role="tab" aria-controls="uas" aria-selected="false"><?php esc_html_e('UAs', 'bottle') ?></button>
+                </li>
+                <li class="bottle nav-item" role="presentation">
                     <button class="nav-link" id="paths-tab" data-bs-toggle="tab" data-bs-target="#paths" type="button" role="tab" aria-controls="paths" aria-selected="false"><?php esc_html_e('Paths', 'bottle') ?></button>
                 </li>
                 <li class="bottle nav-item" role="presentation">
@@ -710,6 +714,21 @@ sub vcl_deliver {
                     </p>
                     <?php
                     $table = new Bottle_Throttle_List();
+                    $table->prepare_items();
+                    $table->display();
+                    ?>
+                </div>
+
+                <div class="tab-pane fade" id="uas" role="tabpanel" aria-labelledby="uas-tab">
+                    <h2>
+                        <?php esc_html_e('UAs', 'bottle') ?>
+                        <div id="bottle-uas-spinner" class="spinner-grow spinner-grow-sm text-secondary ms-auto" style="display: none; margin-bottom: 0.2em;" role="status" aria-hidden="true"></div>
+                    </h2>
+                    <p>
+                        <?php esc_html_e("This is a live view of all throttled User Agents (last 1000 throttle log entries).", 'bottle') ?>
+                    </p>
+                    <?php
+                    $table = new Bottle_UAs_List();
                     $table->prepare_items();
                     $table->display();
                     ?>
@@ -1076,6 +1095,14 @@ sub vcl_deliver {
     public function ajax_ips_list_refresh() {
         if ( $this->verify_ajax_refresh() ) {
             $table = new Bottle_IPs_List();
+            $table->ajax_response();
+        }
+        exit;
+    }
+
+    public function ajax_uas_list_refresh() {
+        if ( $this->verify_ajax_refresh() ) {
+            $table = new Bottle_UAs_List();
             $table->ajax_response();
         }
         exit;

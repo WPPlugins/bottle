@@ -190,7 +190,13 @@ class Bottle_Paths_List extends Bottle_List {
         $data = BottleAdminUtils::log_to_array( BottleAdminUtils::read_file( BottleUtils::get_log_file_path(), 1000 ) );
         $new = [];
         for ( $i = 0; $i < sizeof($data); $i++ ) {
-            if (is_array($data[$i]) and sizeof($data[$i]) == 4) {
+            if (is_array($data[$i]) and 
+                (
+                    sizeof($data[$i]) == 7
+                    or
+                    sizeof($data[$i]) == 4 // todo remove in future
+                )
+            ) {
                 array_push( $new, $data[$i] );
             }
         }
@@ -219,7 +225,13 @@ class Bottle_IPs_List extends Bottle_List {
         $data = BottleAdminUtils::log_to_array( BottleAdminUtils::read_file( BottleUtils::get_log_file_path(), 1000 ) );
         $new = [];
         for ( $i = 0; $i < sizeof($data); $i++ ) {
-            if (is_array($data[$i]) and sizeof($data[$i]) == 4) {
+            if (is_array($data[$i]) and 
+                (
+                    sizeof($data[$i]) == 7
+                    or
+                    sizeof($data[$i]) == 4 // todo remove in future
+                )
+            ) {
                 array_push( $new, $data[$i] );
             }
         }
@@ -230,6 +242,54 @@ class Bottle_IPs_List extends Bottle_List {
         $items = [];
         foreach ( $ip_counts as $ip => $count ) {
             $items[] = ['count' => $count, 'ip' => $ip];
+        }
+        return $items;
+    }
+}
+
+class Bottle_UAs_List extends Bottle_List {
+
+    function get_columns() {
+        return [
+            'count'     => esc_html__('Count', 'bottle'),
+            'ua'        => esc_html__('User Agent', 'bottle'),
+            'bot'       => esc_html__('Bot', 'bottle'),
+            'verified'  => esc_html__('Verified', 'bottle'),
+        ];
+    }
+
+    function get_data() : array {
+        $data = BottleAdminUtils::log_to_array( BottleAdminUtils::read_file( BottleUtils::get_log_file_path(), 1000 ) );
+        $new = [];
+        for ( $i = 0; $i < sizeof($data); $i++ ) {
+            if (is_array($data[$i]) and sizeof($data[$i]) == 7) {
+                // simple grouping technique to build a data key
+                // that we can later split based on the ::
+                $bot = $data[$i][5];
+                $verified = $data[$i][6];
+                $data[$i][4] = $data[$i][4] . "::{$bot}::{$verified}";
+                array_push( $new, $data[$i] );
+            }
+        }
+
+        $uas = array_column($new,4);
+        $ua_counts = array_count_values( $uas );
+        arsort( $ua_counts );
+        $items = [];
+        foreach ( $ua_counts as $ua => $count ) {
+            $bot = str_contains($ua, '::bot');
+            $verified = str_contains($ua, '::verified');
+            $pos = strpos($ua, '::');
+            if ($pos) {
+                $ua = substr($ua, 0, $pos);
+            }
+            
+            $items[] = [
+                'count'     => $count, 
+                'ua'        => $ua, 
+                'bot'       => ($bot) ? 'Bot' : '',
+                'verified'  => ($verified) ? 'Verified' : '',
+            ];
         }
         return $items;
     }
