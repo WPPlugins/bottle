@@ -112,6 +112,7 @@ class BottleBot {
         'amzn-searchbot'                => 'Amazon Search Bot',
         'amzn-user'                     => 'Amazon User Bot',
         'applebot'                      => 'Apple Bot',
+        'archive.org'                   => 'Archive.org Bot',
         'baiduspider'                   => 'Baidu Spider',
         'barkrowler'                    => 'Barkrowler',
         'bingbot'                       => 'Bing',
@@ -152,13 +153,14 @@ class BottleBot {
         'tiktokspider'                  => 'TikTok Spider',
         'visionheight'                  => 'Vision Height',
         'qwantbot'                      => 'Qwant Bot',
-        'yandexbot'                     => 'Yandex Bot',
+        'yandex'                        => 'Yandex Bot',
         'zgrab'                         => 'ZGrab',
 
         // software for making bots
         'curl'                          => 'curl',
         'go-http-client'                => 'Go HTTP Client',
         'python'                        => 'python',
+        'wget'                          => 'Wget',
 
         // known malicious bots
         'libredtail-http'               => '',

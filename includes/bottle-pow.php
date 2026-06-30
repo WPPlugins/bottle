@@ -98,7 +98,7 @@ class BottlePow {
                     $this->pipeline->record_pow( 'Solved', false ); // throttle:false
                     BottleUtils::debug_log('pow verified for ip: ' . $this->pipeline->req->ip . ' elapsed: ' . $elapsed . ' ms');
                     // all other logging occurs in the pipeline
-                    BottleUtils::log( $this->pipeline->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, BOTTLE_REASON_POW_SOLVED, $this->pipeline->req->path );
+                    BottleUtils::log( $this->pipeline->req->ip, $this->pipeline->req->user_agent, $this->pipeline->req->is_bot, $this->pipeline->req->is_verified_bot, BOTTLE_REASON_POW_SOLVED, $this->pipeline->req->path );
                     return true;
                 } else {
                     BottleUtils::debug_log('not verified successfully: ' . $test . ' ' . $hash);
