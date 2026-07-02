@@ -43,6 +43,10 @@ class BottleBot {
                                             'url'   => 'https://www.bing.com/toolbox/bingbot.json',
                                             'type'  => 'json'
                                         ],
+        'ccbot'                         =>  [
+                                            'url'   => 'https://index.commoncrawl.org/ccbot.json',
+                                            'type'  => 'json'
+                                        ],
         'ahrefs-bot'                    =>  [
                                             'url'   => 'https://api.ahrefs.com/v3/public/crawler-ip-ranges',
                                             'type'  => 'json'
@@ -89,6 +93,7 @@ class BottleBot {
         'applebot'                      => ['apple'],
         'ahrefsbot'                     => ['ahrefs-bot'],
         'bingbot'                       => ['bing'],
+        'ccbot'                         => ['ccbot'],
         'google'                        => ['google-common', 'google-special', 'google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
         'facebookexternal'              => ['meta'],
         'meta-external'                 => ['meta'],
@@ -107,6 +112,7 @@ class BottleBot {
     private static $bots_list = [
 
         // crawler and ai bots
+        'affsignalcrawler'              => 'AffsignalCrawler',                  // https://affsignal.com/bot
         'ahrefsbot'                     => 'Ahrefs Bot',
         'amazonbot'                     => 'Amazon Bot',
         'amzn-searchbot'                => 'Amazon Search Bot',
@@ -116,7 +122,9 @@ class BottleBot {
         'baiduspider'                   => 'Baidu Spider',
         'barkrowler'                    => 'Barkrowler',
         'bingbot'                       => 'Bing',
+        'bitlybot'                      => 'bitly Bot',
         'bytedance'                     => 'Bytedance',
+        'ccbot'                         => 'Common Crawl Bot',
         'censysinspect'                 => 'Censys Inspect',                    // https://docs.censys.com/docs/opt-out-of-data-collection
 
         // open ai
@@ -127,6 +135,7 @@ class BottleBot {
         'claudebot'                     => 'ClaudeBot',
         'cms-checker'                   => 'CMS Checker',
         'cortex-xpanse'                 => 'Cortex Xpanse',
+        'dataforseo-bot'                => 'DataForSEO Link Bot',               // https://dataforseo.com/dataforseo-bot
         'dotbot'                        => 'DotBot',
         'duckduckgo'                    => 'DuckDuckGo',
         'facebookexternal'              => 'Facebook External',

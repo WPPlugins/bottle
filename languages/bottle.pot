@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv3 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Bottle 0.3.0\n"
+"Project-Id-Version: Bottle 0.3.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/bottle\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-06-29T20:22:59+00:00\n"
+"POT-Creation-Date: 2026-07-02T18:46:29+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.7.1\n"
 "X-Domain: bottle\n"
@@ -44,8 +44,8 @@ msgid "Bot Verified"
 msgstr ""
 
 #: admin/bottle-admin-utils.php:575
-#: admin/class-settings.php:75
-#: admin/ui-list-tables.php:136
+#: admin/class-settings.php:77
+#: admin/ui-list-tables.php:135
 msgid "Exclude"
 msgstr ""
 
@@ -88,7 +88,7 @@ msgid "Session Overall"
 msgstr ""
 
 #: admin/bottle-admin-utils.php:612
-#: admin/ui-list-tables.php:139
+#: admin/ui-list-tables.php:138
 msgid "PoW"
 msgstr ""
 
@@ -98,8 +98,8 @@ msgstr ""
 
 #: admin/bottle-admin-utils.php:622
 #: admin/ui-list-tables.php:131
-#: admin/ui-list-tables.php:160
-#: admin/ui-list-tables.php:214
+#: admin/ui-list-tables.php:159
+#: admin/ui-list-tables.php:219
 msgid "IP"
 msgstr ""
 
@@ -161,209 +161,209 @@ msgstr ""
 msgid "pass"
 msgstr ""
 
-#: admin/class-settings.php:17
+#: admin/class-settings.php:19
 msgid "Session IP Throttle"
 msgstr ""
 
-#: admin/class-settings.php:18
+#: admin/class-settings.php:20
 msgid "Many bots don't handle cookies, so measuring session creation per IP can be an effective way to identify abusive IPs. This setting measures how many sessions are created per IP address. When too many sessions are created too quickly (within the measurement time window), it can indicate a bot. Note that legitimate NAT users can get mistakenly throttled."
 msgstr ""
 
-#: admin/class-settings.php:20
-#: admin/class-settings.php:29
-#: admin/class-settings.php:39
-#: admin/class-settings.php:48
-#: admin/class-settings.php:58
-#: admin/class-settings.php:68
-#: admin/class-settings.php:78
-#: admin/class-settings.php:89
+#: admin/class-settings.php:22
+#: admin/class-settings.php:31
+#: admin/class-settings.php:41
+#: admin/class-settings.php:50
+#: admin/class-settings.php:60
+#: admin/class-settings.php:70
+#: admin/class-settings.php:80
+#: admin/class-settings.php:91
 #: admin/ui-settings.php:503
 msgid "Enabled"
 msgstr ""
 
-#: admin/class-settings.php:21
+#: admin/class-settings.php:23
 msgid "Sessions per IP"
 msgstr ""
 
-#: admin/class-settings.php:22
-#: admin/class-settings.php:32
-#: admin/class-settings.php:41
-#: admin/class-settings.php:51
-#: admin/class-settings.php:61
-#: admin/class-settings.php:70
+#: admin/class-settings.php:24
+#: admin/class-settings.php:34
+#: admin/class-settings.php:43
+#: admin/class-settings.php:53
+#: admin/class-settings.php:63
+#: admin/class-settings.php:72
 msgid "Measurement time (seconds)"
 msgstr ""
 
-#: admin/class-settings.php:26
+#: admin/class-settings.php:28
 msgid "Session Rate Throttle"
 msgstr ""
 
-#: admin/class-settings.php:27
+#: admin/class-settings.php:29
 msgid "Calculates a page request rate per second per session and provides a throttle rate limiter. For bots that don't process cookies, this throttle is ineffective. It is more useful for abusive users."
 msgstr ""
 
-#: admin/class-settings.php:30
+#: admin/class-settings.php:32
 msgid "Public session request rate (per second)"
 msgstr ""
 
-#: admin/class-settings.php:31
+#: admin/class-settings.php:33
 msgid "User session request rate (per second)"
 msgstr ""
 
-#: admin/class-settings.php:36
+#: admin/class-settings.php:38
 msgid "Request Rate per IP"
 msgstr ""
 
-#: admin/class-settings.php:37
+#: admin/class-settings.php:39
 msgid "Calculates a page request rate per second per IP address and provides a throttle rate limiter. This should be layered with the session rate throttle. For bots that don't process cookies, this is a backup throttle. Set this a high value so that legitimate NAT clients are not mistakenly throttled."
 msgstr ""
 
-#: admin/class-settings.php:40
-#: admin/class-settings.php:49
+#: admin/class-settings.php:42
+#: admin/class-settings.php:51
 msgid "Rate per IP (req / second)"
 msgstr ""
 
-#: admin/class-settings.php:45
+#: admin/class-settings.php:47
 msgid "Request Rate per Bot Type"
 msgstr ""
 
-#: admin/class-settings.php:46
+#: admin/class-settings.php:48
 msgid "Calculates a page request rate per second per bot type and provides a throttle rate limiter. Since malicious bots will likely not report a valid user agent, this is only useful to catch misconfigured bots."
 msgstr ""
 
-#: admin/class-settings.php:50
+#: admin/class-settings.php:52
 msgid "Rate per Verified IP (req / second)"
 msgstr ""
 
-#: admin/class-settings.php:55
+#: admin/class-settings.php:57
 msgid "Overall Page Matching Throttle"
 msgstr ""
 
-#: admin/class-settings.php:56
+#: admin/class-settings.php:58
 msgid "Measures a page request rate for a matching URL. This setting is effective when a particular section of a large website (identifable by URL structure) is being scraped by a bot network with rotating IPs. All requests to matching URLs are blocked for all users when this throttle is in effect. We recommend using the Proof-of-Work setting to allow legitimate users to pass."
 msgstr ""
 
-#: admin/class-settings.php:59
+#: admin/class-settings.php:61
 msgid "Overall matching URLs (separated by |)"
 msgstr ""
 
-#: admin/class-settings.php:60
+#: admin/class-settings.php:62
 msgid "Matching requests count"
 msgstr ""
 
-#: admin/class-settings.php:65
+#: admin/class-settings.php:67
 msgid "404s"
 msgstr ""
 
-#: admin/class-settings.php:66
+#: admin/class-settings.php:68
 msgid "404s of static files can be time-consuming for WordPress to process. This setting blocks IPs of clients that make too many requests for non-existent static resources, and throttles IPs of clients that make too many 404 page requests. This can be restricted to matching URLs only if the \"URLs for matching\" setting is specified; otherwise, leave the setting blank for this to apply to all 404s."
 msgstr ""
 
-#: admin/class-settings.php:69
+#: admin/class-settings.php:71
 msgid "404 requests per IP"
 msgstr ""
 
-#: admin/class-settings.php:71
+#: admin/class-settings.php:73
 msgid "URLs for matching (separated by |)"
 msgstr ""
 
-#: admin/class-settings.php:76
+#: admin/class-settings.php:78
 msgid "Exclusions to prevent false positives or other problems."
 msgstr ""
 
-#: admin/class-settings.php:79
+#: admin/class-settings.php:81
 msgid "Exclude URLs (begins with; separated by |)"
 msgstr ""
 
-#: admin/class-settings.php:80
+#: admin/class-settings.php:82
 msgid "Exclude URLs (contains; separated by |)"
 msgstr ""
 
-#: admin/class-settings.php:81
+#: admin/class-settings.php:83
 msgid "Exclude matching IP addresses (separated by |)"
 msgstr ""
 
-#: admin/class-settings.php:82
+#: admin/class-settings.php:84
 msgid "Exclude Infrastructure IPs (Stripe, Pingdom)"
 msgstr ""
 
-#: admin/class-settings.php:86
+#: admin/class-settings.php:88
 msgid "Proof-of-Work"
 msgstr ""
 
-#: admin/class-settings.php:87
+#: admin/class-settings.php:89
 msgid "A JavaScript-based proof-of-work. When a session or IP hits a throttle condition, Bottle displays a page with a JavaScript proof-of-work process. It will take several seconds for the browser to run the hash functions to solve the puzzle, and the client then stores the solution in a cookie that can be verified by the server. The length of random data string dictates the difficulty of the puzzle, and thus, the amount of delay encountered by visitors to solve the puzzle."
 msgstr ""
 
-#: admin/class-settings.php:90
+#: admin/class-settings.php:92
 msgid "Proof-of-work solution expiration time (seconds)"
 msgstr ""
 
-#: admin/class-settings.php:91
+#: admin/class-settings.php:93
 msgid "Proof-of-work data timeout (seconds)"
 msgstr ""
 
-#: admin/class-settings.php:92
+#: admin/class-settings.php:94
 msgid "Length of random data string."
 msgstr ""
 
-#: admin/class-settings.php:96
+#: admin/class-settings.php:98
 msgid "Logging"
 msgstr ""
 
-#: admin/class-settings.php:97
+#: admin/class-settings.php:99
 msgid "Logging settings. \"Throttle Logging Enabled\" is recommended, as this logs all throttle-related actions. Note that the \"Request Logging Enabled\" will log all requests to WordPress. It's useful for initial configuration and debugging, but you should leave this off for maximum performance."
 msgstr ""
 
-#: admin/class-settings.php:99
+#: admin/class-settings.php:101
 msgid "Throttle Logging Enabled (recommended)"
 msgstr ""
 
-#: admin/class-settings.php:100
+#: admin/class-settings.php:102
 msgid "Request Logging Enabled. Leave disabled after setup."
 msgstr ""
 
-#: admin/class-settings.php:101
+#: admin/class-settings.php:103
 msgid "Logging path. Leave blank for default path."
 msgstr ""
 
-#: admin/class-settings.php:102
+#: admin/class-settings.php:104
 msgid "Number of days to keep log files."
 msgstr ""
 
-#: admin/class-settings.php:103
+#: admin/class-settings.php:105
 msgid "Debug Logging Enabled"
 msgstr ""
 
-#: admin/class-settings.php:184
+#: admin/class-settings.php:203
 msgid "Access Website"
 msgstr ""
 
-#: admin/class-settings.php:185
+#: admin/class-settings.php:204
 msgid "Status"
 msgstr ""
 
-#: admin/class-settings.php:186
+#: admin/class-settings.php:205
 msgid "Pending"
 msgstr ""
 
-#: admin/class-settings.php:187
+#: admin/class-settings.php:206
 msgid "Confirming your humanity..."
 msgstr ""
 
-#: admin/class-settings.php:188
+#: admin/class-settings.php:207
 msgid "Done!"
 msgstr ""
 
-#: admin/class-settings.php:189
+#: admin/class-settings.php:208
 msgid "Continue"
 msgstr ""
 
-#: admin/class-settings.php:190
+#: admin/class-settings.php:209
 msgid "An error occurred"
 msgstr ""
 
-#: admin/class-settings.php:191
+#: admin/class-settings.php:210
 msgid "Throttled, please try again in a few minutes"
 msgstr ""
 
@@ -384,51 +384,47 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: admin/ui-list-tables.php:130
-#: admin/ui-list-tables.php:159
+#: admin/ui-list-tables.php:158
 msgid "Time"
 msgstr ""
 
 #: admin/ui-list-tables.php:132
-msgid "Domain"
+#: admin/ui-list-tables.php:160
+#: admin/ui-list-tables.php:254
+msgid "User Agent"
 msgstr ""
 
 #: admin/ui-list-tables.php:133
-#: admin/ui-list-tables.php:161
-#: admin/ui-list-tables.php:246
-msgid "User Agent"
+#: admin/ui-list-tables.php:162
+msgid "Action"
 msgstr ""
 
 #: admin/ui-list-tables.php:134
 #: admin/ui-list-tables.php:163
-msgid "Action"
-msgstr ""
-
-#: admin/ui-list-tables.php:135
-#: admin/ui-list-tables.php:164
-#: admin/ui-list-tables.php:185
+#: admin/ui-list-tables.php:184
 msgid "Path"
 msgstr ""
 
-#: admin/ui-list-tables.php:137
+#: admin/ui-list-tables.php:136
 msgid "Session"
 msgstr ""
 
-#: admin/ui-list-tables.php:138
+#: admin/ui-list-tables.php:137
 msgid "Request"
 msgstr ""
 
-#: admin/ui-list-tables.php:162
-#: admin/ui-list-tables.php:247
+#: admin/ui-list-tables.php:161
+#: admin/ui-list-tables.php:255
 msgid "Bot"
 msgstr ""
 
-#: admin/ui-list-tables.php:184
-#: admin/ui-list-tables.php:213
-#: admin/ui-list-tables.php:245
+#: admin/ui-list-tables.php:183
+#: admin/ui-list-tables.php:218
+#: admin/ui-list-tables.php:253
 msgid "Count"
 msgstr ""
 
-#: admin/ui-list-tables.php:248
+#: admin/ui-list-tables.php:256
 msgid "Verified"
 msgstr ""
 
@@ -456,17 +452,17 @@ msgid "Log"
 msgstr ""
 
 #: admin/ui-settings.php:449
-#: admin/ui-settings.php:724
+#: admin/ui-settings.php:728
 msgid "UAs"
 msgstr ""
 
 #: admin/ui-settings.php:452
-#: admin/ui-settings.php:739
+#: admin/ui-settings.php:745
 msgid "Paths"
 msgstr ""
 
 #: admin/ui-settings.php:455
-#: admin/ui-settings.php:754
+#: admin/ui-settings.php:762
 msgid "IPs"
 msgstr ""
 
@@ -562,100 +558,108 @@ msgstr ""
 msgid "indicates that the bot request's IP address was verified against an authoritative list of bot IPs"
 msgstr ""
 
-#: admin/ui-settings.php:681
+#: admin/ui-settings.php:683
 msgid "Throttle Metrics"
 msgstr ""
 
-#: admin/ui-settings.php:685
+#: admin/ui-settings.php:687
 msgid "This is a heatmap showing the throttle actions performed by Bottle, grouped hourly."
 msgstr ""
 
-#: admin/ui-settings.php:694
+#: admin/ui-settings.php:696
 msgid "Bot Metrics"
 msgstr ""
 
-#: admin/ui-settings.php:697
+#: admin/ui-settings.php:699
 msgid "This is a heatmap showing bot activity, grouped hourly. Note that malicious bots will likely forge their user agent. Bots for which Bottle has verified the IP address will be indicated as \"Verified\"."
 msgstr ""
 
-#: admin/ui-settings.php:707
+#: admin/ui-settings.php:709
 msgid "Throttle Log"
 msgstr ""
 
-#: admin/ui-settings.php:711
+#: admin/ui-settings.php:713
 msgid "This is a live view of all throttle-related actions taken by Bottle. It is not a view of all requests. An all requests view can be enabled for configuration/debugging purposes by enabling \"Request Logging Enabled.\" The actions logged here are Throttle or proof-of-work (PoW), if enabled."
 msgstr ""
 
-#: admin/ui-settings.php:728
+#: admin/ui-settings.php:732
 msgid "This is a live view of all throttled User Agents (last 1000 throttle log entries)."
 msgstr ""
 
-#: admin/ui-settings.php:743
+#: admin/ui-settings.php:749
 msgid "This is a live view of all throttled paths (last 1000 throttle log entries)."
 msgstr ""
 
-#: admin/ui-settings.php:758
+#: admin/ui-settings.php:766
 msgid "This is a live view of all throttled IPs (last 1000 throttle log entries)."
 msgstr ""
 
-#: admin/ui-settings.php:795
+#: admin/ui-settings.php:805
 msgid "Not numeric"
 msgstr ""
 
-#: admin/ui-settings.php:817
+#: admin/ui-settings.php:827
 msgid "Error: please specify a path outside of wp-content directory"
 msgstr ""
 
-#: admin/ui-settings.php:832
+#: admin/ui-settings.php:842
 msgid "Path error"
 msgstr ""
 
-#: admin/ui-settings.php:899
+#: admin/ui-settings.php:909
 msgid "Default"
 msgstr ""
 
-#: admin/ui-settings.php:952
+#: admin/ui-settings.php:962
 msgid "Error writing Bottle settings file; mu-plugin will not function"
 msgstr ""
 
+#: admin/ui-settings.php:971
+msgid "The Bottle plugin is activated but is not running until settings are enabled and configured."
+msgstr ""
+
+#: admin/ui-settings.php:972
+msgid "Enable Settings"
+msgstr ""
+
 #. translators: number of total throttle actions logged. Example: 12 throttle actions.
-#: admin/ui-settings.php:1014
+#: admin/ui-settings.php:1040
 msgid "%s throttle actions"
 msgstr ""
 
 #. translators: number of throttled requests per second. Example: 12 throttle requests/second.
-#: admin/ui-settings.php:1017
+#: admin/ui-settings.php:1043
 msgid "%s throttle requests/second"
 msgstr ""
 
 #. translators: hour or hours elapsed
-#: admin/ui-settings.php:1022
+#: admin/ui-settings.php:1048
 msgid "%s hour"
 msgid_plural "%s hours"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: minute or minutes elapsed
-#: admin/ui-settings.php:1024
+#: admin/ui-settings.php:1050
 msgid "%s minute"
 msgid_plural "%s minutes"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: second or seconds elapsed
-#: admin/ui-settings.php:1026
+#: admin/ui-settings.php:1052
 msgid "%s second"
 msgid_plural "%s seconds"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: last number of throttle actions recorded over a timeframe, 2: timeframe, 3: start date, 4: end date
-#: admin/ui-settings.php:1030
+#: admin/ui-settings.php:1056
 msgid "Last %1$s throttle actions over %2$s (%3$s - %4$s)"
 msgstr ""
 
 #. translators: number of requests displayed in a list
-#: admin/ui-settings.php:1040
+#: admin/ui-settings.php:1066
 msgid "%s request"
 msgid_plural "%s requests"
 msgstr[0] ""

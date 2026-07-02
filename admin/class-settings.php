@@ -9,7 +9,9 @@ if (file_exists(BottleUtils::get_settings_path() . '/bottle_settings.php')) {
 
 class BottleSettings {
 
-    public $settings;
+    public $settings; // stores the array of Bottle's settings
+    private $loaded_options; // stores the loaded options pulled from wordpress get_option() function via $this->load_settings()
+    
     public function __construct() {
 
         $this->settings = [
@@ -115,6 +117,23 @@ class BottleSettings {
             }
         }
         return false;
+    }
+
+    public function load_settings() {
+        $this->loaded_options = get_option('bottle-settings');
+    }
+
+    // used to determine if we should warn user that bottle is enabled but not running
+    public function get_enabled_settings() {
+        $enabled = [];
+        if ( $this->loaded_options ) {
+            foreach ($this->loaded_options as $option => $value) {
+                if (str_ends_with($option, '_enabled') and $value == 1 and $option != 'debug_logging_enabled') {
+                    $enabled[] = $option;
+                }
+            }
+        }
+        return (sizeof($enabled) > 0) ? $enabled : false;
     }
 
     public function write_settings() {

@@ -669,9 +669,11 @@ sub vcl_deliver {
                         </ul>
                     </p>
                     <?php
-                    $table = new Bottle_Requests_List();
-                    $table->prepare_items();
-                    $table->display();
+                    if ( $requests_enabled ) {
+                        $table = new Bottle_Requests_List();
+                        $table->prepare_items();
+                        $table->display();
+                    }
                     ?>
                 </div>
 
@@ -713,9 +715,11 @@ sub vcl_deliver {
                         , 'bottle') ?>
                     </p>
                     <?php
-                    $table = new Bottle_Throttle_List();
-                    $table->prepare_items();
-                    $table->display();
+                    if ( $logging_enabled ) {
+                        $table = new Bottle_Throttle_List();
+                        $table->prepare_items();
+                        $table->display();
+                    }
                     ?>
                 </div>
 
@@ -728,9 +732,11 @@ sub vcl_deliver {
                         <?php esc_html_e("This is a live view of all throttled User Agents (last 1000 throttle log entries).", 'bottle') ?>
                     </p>
                     <?php
-                    $table = new Bottle_UAs_List();
-                    $table->prepare_items();
-                    $table->display();
+                    if ( $logging_enabled ) {
+                        $table = new Bottle_UAs_List();
+                        $table->prepare_items();
+                        $table->display();
+                    }
                     ?>
                 </div>
 
@@ -743,9 +749,11 @@ sub vcl_deliver {
                         <?php esc_html_e("This is a live view of all throttled paths (last 1000 throttle log entries).", 'bottle') ?>
                     </p>
                     <?php
-                    $table = new Bottle_Paths_List();
-                    $table->prepare_items();
-                    $table->display();
+                    if ( $logging_enabled ) {
+                        $table = new Bottle_Paths_List();
+                        $table->prepare_items();
+                        $table->display();
+                    }
                     ?>
                 </div>
                 
@@ -758,9 +766,11 @@ sub vcl_deliver {
                         <?php esc_html_e("This is a live view of all throttled IPs (last 1000 throttle log entries).", 'bottle') ?>
                     </p>
                     <?php
-                    $table = new Bottle_IPs_List();
-                    $table->prepare_items();
-                    $table->display();
+                    if ( $logging_enabled ) {
+                        $table = new Bottle_IPs_List();
+                        $table->prepare_items();
+                        $table->display();
+                    }
                     ?>
                 </div>
 
@@ -953,6 +963,22 @@ sub vcl_deliver {
             }
 
         }
+
+        $s = new BottleSettings();
+        $s->load_settings();
+        $enabled = $s->get_enabled_settings();
+        if ( ! $enabled ) {
+            $enable_bottle_str = esc_html__('The Bottle plugin is activated but is not running until settings are enabled and configured.', 'bottle');
+            $enable_bottle_link_str = esc_html__('Enable Settings', 'bottle');
+            echo <<<HTML
+                <div class="notice notice-info is-dismissible">
+                    <p>
+                        $enable_bottle_str
+                        <a href='options-general.php?page=bottle-settings'>$enable_bottle_link_str</a>
+                    </p>
+                </div>
+            HTML;
+        }
     }
 
     private function get_stats() {
@@ -971,7 +997,7 @@ sub vcl_deliver {
 
         $new = [];
         for ( $i = 0; $i < sizeof($data); $i++ ) {
-            if (is_array($data[$i]) and sizeof($data[$i]) == 4) {
+            if (is_array($data[$i]) and sizeof($data[$i]) == 7) {
                 array_push( $new, $data[$i] );
             }
         }

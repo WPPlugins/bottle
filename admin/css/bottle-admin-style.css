@@ -1,3 +1,8 @@
+/* increase http request column width for Requests tab */
+.bottlelist > thead > tr > th#ip {
+  width: 25ch;
+}
+
 .bottle.nav-tabs .nav-link {
   color: #555;
 }

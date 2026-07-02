@@ -141,6 +141,7 @@ class BottleAdminUtils {
                 
         $categories = [];
         $intervals_array = [];
+        $hours = [];
 
         if ( $files ) {
             
@@ -708,9 +709,76 @@ class BottleAdminUtils {
         return '<div style="white-space: nowrap;">' . $newstr . '</div>';
     }
 
+    // https://web-performance.ch/web/php-gethostbyaddrip-too-slow/
+    // php's gethostbyaddr() can be too slow, so we do a reverse DNS lookup using dns_get_record() instead
+    // added some object caching support as well
+    public static function get_host_reverse_loopup_and_cache($ip, $retries = 3) {
+        $hostnames = []; // Initialize the variable at the start of the function
+
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            // IPv4 Reverse Lookup
+            $reverseIp = implode('.', array_reverse(explode('.', $ip))) . '.in-addr.arpa';
+        } elseif (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            // IPv6 Reverse Lookup
+            $uncompressed = implode('', unpack('H*hex', inet_pton($ip)));
+            $reverseIp = '';
+            for ($i = strlen($uncompressed) - 1; $i >= 0; $i--) {
+                $reverseIp .= $uncompressed[$i] . '.';
+            }
+            $reverseIp .= 'ip6.arpa';
+        } else {
+            return false; // Not a valid IP address
+        }
+
+        $records = false;
+        $cache_key = false;
+
+        if (wp_using_ext_object_cache()) {
+            // Check if the result is already cached
+            $cache_key = 'bottle_reverse_dns_' . md5($reverseIp);
+            $cached_result = wp_cache_get($cache_key);
+            if ($cached_result !== false) {
+                BottleUtils::debug_log('Using cached reverse DNS result for ' . $ip . ': ' . implode(', ', array_column($cached_result, 'target')));
+                $records = $cached_result; // Use cached result for further processing
+            }
+        }
+
+        $attempt = 0;
+        while ($attempt < $retries) {
+            try {
+
+                if (!$records) {
+                    BottleUtils::debug_log('Performing reverse DNS lookup for ' . $ip . ': ' . $reverseIp);
+                    $records = @dns_get_record($reverseIp, DNS_PTR);
+                    if (wp_using_ext_object_cache() && $cache_key && $records) {
+                        wp_cache_set($cache_key, $records, '', MINUTE_IN_SECONDS * 5);
+                    }
+                }
+
+                if ($records) {
+                    foreach ($records as $record) {
+                        if (isset($record['target'])) {
+                            $hostnames[] = $record['target'];
+                        }
+                    }
+                }
+                return (!empty($hostnames)) ? $hostnames : false;
+            } catch (Exception $e) {
+                // Increment the attempt counter and retry if the limit is not reached
+                $attempt++;
+                if ($attempt >= $retries) {
+                    return false; // Return false if all retries are exhausted
+                }
+            }
+        }
+    }
+
     // todo pass in a "format" or table type parameter so we can switch on that instead of this
     // hack with the number of split items.
     public static function format_for_table($data) {
+
+        $start = microtime(true);
+
         $output = [];
         if ($data and is_array($data)) {
             foreach ( $data as $line ) {
@@ -724,22 +792,36 @@ class BottleAdminUtils {
                             $dt = new DateTime( $items[0] );
                             $dt->setTimezone( wp_timezone() );
                             $fqdn = '';
-                            // don't perform host lookup if we got multiple IPs back
-                            if (strpos($items[1], ',') === false) {
-                                $fqdn = gethostbyaddr($items[1]);
+                            
+                            // don't do lookup unless ajax due to possible initial load performance hit
+                            if (wp_doing_ajax()) {
+                                // don't perform host lookup if we got multiple IPs back
+                                if (strpos($items[1], ',') === false) {
+                                    $reverse_lookup = self::get_host_reverse_loopup_and_cache($items[1]);
+                                    if ($reverse_lookup) {
+                                        $fqdn = implode(', ', $reverse_lookup);
+                                    }
+                                }
                             }
+                            
                             $agent = BottleBot::bot_friendly_name($items[4]);
-                            $agent = self::truncate_string_left( $agent, 15 );
-                            $host = $fqdn;
+                            
+                            $bot_image = false;
+                            // hack to determine if we found a bot identify or not, since bot_friendly_name returns the original user agent string if no match
+                            if ( $agent != $items[4] ) {
+                                $bot_image = '<img src="' . plugin_dir_url( __FILE__ ) . 'images/bot.png' . '" width="16" height="16" style="padding-right: 5px;">';                                
+                            }                            
 
+                            $agent = self::truncate_string_left( $agent, 20 );
+                            
                             // truncate for tooltip
-                            $host = self::truncate_string_right( $host, 15 );
+                            $host = $fqdn;
+                            $host = self::truncate_string_right( $host, 25 );                            
 
                             $newitem = [
-                                'time'      => '<span style="white-space: nowrap;">' . $dt->format("Y-m-d H:i:s") . '</span>',
-                                'ip'        => $items[1],
-                                'domain'    => '<span style="white-space: nowrap;" title="' . $fqdn . '">' . $host . '</span>',
-                                'agent'     => '<span title="' . $items[4] . '">' . $agent . '</span>',
+                                'time'      => '<span style="white-space: nowrap;">' . $dt->format("Y-m-d") . '<br />' . $dt->format("H:i:s") . '</span>',
+                                'ip'        => $items[1] . '<br />' . '<span style="white-space: nowrap;" title="' . $fqdn . '">' . $host . '</span>',
+                                'agent'     => '<span title="' . $items[4] . '">' . $bot_image . $agent . '</span>',
                                 'action'    => self::format_action_cell($items[2]),
                                 'path'      => $items[3],
                                 'exclude'   => self::format_cell($items[5]),
@@ -802,6 +884,7 @@ class BottleAdminUtils {
                 }
             }
         }
+        BottleUtils::debug_log( 'Format table data elapsed: ' . floor(floatval(microtime(true) - $start) * 1000) . ' ms ' );
         return $output;
     }
 

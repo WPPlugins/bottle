@@ -4,7 +4,7 @@ Author URI:             https://www.tecture.com
 Requires at least:      6.7
 Requires PHP:           7.4
 Tested up to:           7.0
-Stable tag:             0.3.1
+Stable tag:             0.3.2
 License:                GPLv3 or later
 License URI:            https://www.gnu.org/licenses/gpl-3.0.html
 Tags:                   bot, security, firewall, throttle
@@ -87,6 +87,13 @@ Today, we run it on all of our sites. We find it protects them while minimizing 
 14. The Proof-of-Work presented to throttled clients.
 
 == Changelog ==
+
+= 0.3.2 =
+* Dashboard notice when Bottle is activated but not running
+* Bug fix for missing throttle rate
+* Performance improvement for Requests tab initial load time
+* Requests tab table layout improvements
+* Bug fixes
 
 = 0.3.1 =
 * Bug fix for logging bot when PoW is solved
