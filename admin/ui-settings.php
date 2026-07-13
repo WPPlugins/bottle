@@ -336,7 +336,6 @@ class BottleSettingsUI {
                 const bot_ticktext = [
                     <?php
                     foreach ($bot_uas as $cat => $count) {
-                        
                         $new = BottleBot::bot_friendly_name($cat);
                         $new = (strlen($new) > 30) ? substr($new,0,30) . '...' : $new;
                         $new = (str_ends_with($cat, '::verified')) ? "Verified: {$new}" : $new;
@@ -970,14 +969,14 @@ sub vcl_deliver {
         if ( ! $enabled ) {
             $enable_bottle_str = esc_html__('The Bottle plugin is activated but is not running until settings are enabled and configured.', 'bottle');
             $enable_bottle_link_str = esc_html__('Enable Settings', 'bottle');
-            echo <<<HTML
-                <div class="notice notice-info is-dismissible">
+            echo "
+                <div class=\"notice notice-info is-dismissible\">
                     <p>
                         $enable_bottle_str
                         <a href='options-general.php?page=bottle-settings'>$enable_bottle_link_str</a>
                     </p>
                 </div>
-            HTML;
+            ";
         }
     }
 
@@ -1098,7 +1097,7 @@ sub vcl_deliver {
             $table = new Bottle_Requests_List();
             $table->ajax_response();
         }
-        exit;
+        exit();
     }
 
     public function ajax_log_list_refresh() {
@@ -1107,7 +1106,7 @@ sub vcl_deliver {
             $table = new Bottle_Throttle_List();
             $table->ajax_response();
         }
-        exit;
+        exit();
     }
 
     public function ajax_paths_list_refresh() {
@@ -1115,7 +1114,7 @@ sub vcl_deliver {
             $table = new Bottle_Paths_List();
             $table->ajax_response();
         }
-        exit;
+        exit();
     }
 
     public function ajax_ips_list_refresh() {
@@ -1123,7 +1122,7 @@ sub vcl_deliver {
             $table = new Bottle_IPs_List();
             $table->ajax_response();
         }
-        exit;
+        exit();
     }
 
     public function ajax_uas_list_refresh() {
@@ -1131,13 +1130,13 @@ sub vcl_deliver {
             $table = new Bottle_UAs_List();
             $table->ajax_response();
         }
-        exit;
+        exit();
     }
 
     public function ajax_stats_refresh() {
         if ( $this->verify_ajax_refresh() ) {
             echo json_encode($this->get_stats());
         }
-        exit;
+        exit();
     }
 }

@@ -63,6 +63,8 @@ if (
 	}
 }
 
+unset($bottle_request);
+
 class BottlePipeline {
 
 	public $prefix = '_bottle';
@@ -603,6 +605,9 @@ class BottlePipeline {
 				$this->exit_pipeline_no_persist();
 			}
 		}
+
+		unset($this->session);
+		unset($this->req);
 	}
 }
 

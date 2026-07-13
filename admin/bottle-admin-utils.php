@@ -176,9 +176,12 @@ class BottleAdminUtils {
                                 
                                 // todo better way to distinguish that 404 isn't a version number
                                 $newinterval = $interval;
-                                if ($interval !== '404s') {
-                                    $newinterval = preg_replace('/(\d+\.)?(\d+\.)?(\*|\d+)/', '*', $interval);
-                                }
+                                // new regex disregards 404s
+                                //if ($interval !== '404s') {
+                                    // added \b word boundary to regex to support bots named with numbers such as mj12
+                                    // Mozilla/5.0 (compatible; MJ12bot/v1.4.8; http://mj12bot.com/)
+                                    $newinterval = preg_replace('/(?<!\(X|X1)(\d+|(\d?[a-z]?\d+)+)(\b|_|\.)/', '*', $interval);
+                                //}
 
                                 //echo $interval . ' -> ' . $newinterval . ' count: ' . $value . '<br>';
                                 if ( ! array_key_exists($newinterval, $reprocess_intervals)) {
@@ -375,6 +378,9 @@ class BottleAdminUtils {
         if ( $file and $result ) {
             self::write_sidecar_from_log_file( $file, $result );
         }
+
+        unset($obj);
+        unset($result);
     }
 
     /**
@@ -813,6 +819,9 @@ class BottleAdminUtils {
                             }                            
 
                             $agent = self::truncate_string_left( $agent, 20 );
+                            if ( str_contains( $agent, 'Generic') ) {
+                                $agent = 'Generic';
+                            }
                             
                             // truncate for tooltip
                             $host = $fqdn;
@@ -820,7 +829,7 @@ class BottleAdminUtils {
 
                             $newitem = [
                                 'time'      => '<span style="white-space: nowrap;">' . $dt->format("Y-m-d") . '<br />' . $dt->format("H:i:s") . '</span>',
-                                'ip'        => $items[1] . '<br />' . '<span style="white-space: nowrap;" title="' . $fqdn . '">' . $host . '</span>',
+                                'req_ip'    => $items[1] . '<br />' . '<span style="white-space: nowrap;" title="' . $fqdn . '">' . $host . '</span>',
                                 'agent'     => '<span title="' . $items[4] . '">' . $bot_image . $agent . '</span>',
                                 'action'    => self::format_action_cell($items[2]),
                                 'path'      => $items[3],
@@ -837,7 +846,7 @@ class BottleAdminUtils {
                             $dt->setTimezone( wp_timezone() );
                             $newitem = [
                                 'time'      => '<span style="white-space: nowrap;">' . $dt->format("Y-m-d H:i:s") . '</span>',
-                                'ip'        => $items[1],
+                                'req_ip'    => $items[1],
                                 'action'    => self::format_action_cell($items[2]),
                                 'path'      => $items[3],
                                 'exclude'   => self::format_cell($items[4]),
@@ -866,12 +875,22 @@ class BottleAdminUtils {
                             if ($items[5]) {
                                 $botstr = (($items[5] === 'bot') ? 'Bot' : '') . (($items[6]) ? ' (verified)' : '');
                             }
-                            $ua = self::truncate_string_left($items[4], 30);
+                            $ua = $items[4];
+                            $verified = str_contains($ua, '::verified');
+                            $friendly = BottleBot::bot_friendly_name($ua);
+                            if ( $friendly == $ua ) {
+                                $friendly = '';
+                            } else if ( str_contains( $friendly, 'Generic') ) {
+                                $friendly = ' (Generic)';
+                            } else {
+                                $friendly = ' (' . $friendly . (($verified) ? ' - <span style="color: blue">Verified</span>' : '') . ')';
+                            }
+
                             $newitem = [
                                 'time'      => '<span style="white-space: nowrap;">' . $dt->format("Y-m-d H:i:s") . '</span>',
                                 'ip'        => $items[1],
-                                'ua'        => '<span style="white-space: nowrap;" title="' . $items[4] . '">' . $ua . '</span>',
-                                'bot'       => $botstr,
+                                'ua'        => '<span title="' . $items[4] . '">' . $ua . '</span>',
+                                'bot'       => $botstr . $friendly,
                                 'action'    => self::format_for_reason($items[2]),
                                 'path'      => $items[3],
                             ];

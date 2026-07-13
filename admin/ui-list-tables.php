@@ -128,7 +128,7 @@ class Bottle_Requests_List extends Bottle_List {
     function get_columns() {
         return [
             'time'      => esc_html__('Time', 'bottle'),
-            'ip'        => esc_html__('IP', 'bottle'),
+            'req_ip'    => esc_html__('IP', 'bottle'), // changed from ip so we can target column size explicitly in css
             'agent'     => esc_html__('User Agent', 'bottle'),
             'action'    => esc_html__('Action', 'bottle'),
             'path'      => esc_html__('Path', 'bottle'),
@@ -253,7 +253,6 @@ class Bottle_UAs_List extends Bottle_List {
             'count'     => esc_html__('Count', 'bottle'),
             'ua'        => esc_html__('User Agent', 'bottle'),
             'bot'       => esc_html__('Bot', 'bottle'),
-            'verified'  => esc_html__('Verified', 'bottle'),
         ];
     }
 
@@ -279,15 +278,23 @@ class Bottle_UAs_List extends Bottle_List {
             $bot = str_contains($ua, '::bot');
             $verified = str_contains($ua, '::verified');
             $pos = strpos($ua, '::');
+            $friendly = '';
             if ($pos) {
                 $ua = substr($ua, 0, $pos);
+                $friendly = BottleBot::bot_friendly_name($ua);
+                if ( $friendly == $ua ) {
+                    $friendly = '';
+                } else if ( str_contains( $friendly, 'Generic') ) {
+                    $friendly = ' (Generic)';
+                } else {
+                    $friendly = ' (' . $friendly . (($verified) ? ' - <span style="color: blue">Verified</span>' : '') . ')';
+                }
             }
             
             $items[] = [
                 'count'     => $count, 
                 'ua'        => $ua, 
-                'bot'       => ($bot) ? 'Bot' : '',
-                'verified'  => ($verified) ? 'Verified' : '',
+                'bot'       => ($bot) ? 'Bot' . $friendly : '',
             ];
         }
         return $items;

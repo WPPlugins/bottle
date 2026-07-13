@@ -340,8 +340,8 @@ class BottleUtils {
 
             // make sure the IP file actually exists
             if ( $fs->exists( $file_path ) ) {
-                $arr = $fs->get_contents_array( $file_path );
-                $whitelist = $arr;
+                $whitelist = $fs->get_contents_array( $file_path );
+                unset($fs);
             } else {
                 return false;
             }
@@ -358,6 +358,7 @@ class BottleUtils {
 
         //--- convert whilelist to a data structure for faster checks
         $reflist = [];
+        $found = false;
         foreach ( $whitelist as $allow )
         {
             $allow = trim($allow);
@@ -392,11 +393,13 @@ class BottleUtils {
             foreach ( $reflist as $d )
                 if ( $d[0] == ( $ip & $d[1] )) {
                     BottleUtils::debug_log(' -> found match for ip ' . long2ip($ip) . ' in list ' . long2ip($d[0]) . '/' . $d[1] );
-                    return true;
+                    $found = true;
+                    break;
                 }
         }
 
-        return false;
+        unset($whitelist);
+        return $found;
     }
 }
 
@@ -495,7 +498,7 @@ class BottleRequest {
 		$this->query = array_key_exists('QUERY_STRING', $_SERVER) ? sanitize_text_field(wp_unslash($_SERVER['QUERY_STRING'])) : '';
 
 		// User agent
-		$this->user_agent = sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT']));
+		$this->user_agent = array_key_exists('HTTP_USER_AGENT', $_SERVER) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT'])) : '';
 
 		// See if this matches a list of our known bots
 		// At this stage, we're identify self-reporting bots based stricly on user agent. So they could be impersonators.
@@ -516,6 +519,7 @@ class BottleRequest {
                     }
                 }
             }
+            unset($lists_to_check);
 		}
 
         // if a user agent is blank, we assume it's a bot

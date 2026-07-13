@@ -1,5 +1,5 @@
 /* increase http request column width for Requests tab */
-.bottlelist > thead > tr > th#ip {
+.bottlelist > thead > tr > th#req_ip {
   width: 25ch;
 }
 

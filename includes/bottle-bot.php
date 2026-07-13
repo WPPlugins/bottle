@@ -94,7 +94,33 @@ class BottleBot {
         'ahrefsbot'                     => ['ahrefs-bot'],
         'bingbot'                       => ['bing'],
         'ccbot'                         => ['ccbot'],
-        'google'                        => ['google-common', 'google-special', 'google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
+
+        // google - common
+        'googlebot'                     => ['google-common'],
+        'storebot-googlebot'            => ['google-common'],
+        'google-inspectiontool'         => ['google-common'],
+        'googleother'                   => ['google-common'],
+        'google-cloudvertexbot'         => ['google-common'],
+        'google-extended'               => ['google-common'],
+        
+        // google - special
+        'apis-google'                   => ['google-special'],
+        'adsbot-google'                 => ['google-special'],
+        'mediapartners-google'          => ['google-special'],
+        'google-safety'                 => ['google-special'],
+
+        // google - user-triggered
+        'google-cws'                    => ['google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
+        'feedfetcher-google'            => ['google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
+        'google-agent'                  => ['google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
+        'googlemessages'                => ['google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
+        'googleproducer'                => ['google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
+        'google-site-verification'      => ['google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
+        'google-speakr'                 => ['google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
+
+        // google catchall
+        'google-'                       => ['google-common', 'google-special', 'google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
+        
         'facebookexternal'              => ['meta'],
         'meta-external'                 => ['meta'],
         'meta-webindexer'               => ['meta'],
@@ -124,15 +150,16 @@ class BottleBot {
         'bingbot'                       => 'Bing',
         'bitlybot'                      => 'bitly Bot',
         'bytedance'                     => 'Bytedance',
+        'bytespider'                    => 'Bytedance',
         'ccbot'                         => 'Common Crawl Bot',
         'censysinspect'                 => 'Censys Inspect',                    // https://docs.censys.com/docs/opt-out-of-data-collection
 
-        // open ai
+        // open ai chatgpt
         'gptbot'                        => 'OpenAI ChatGPT Bot',
         'chatgpt-user'                  => 'OpenAI ChatGPT User',
         'oai-searchbot'                 => 'OpenAI SearchBot',
 
-        'claudebot'                     => 'ClaudeBot',
+        'claudebot'                     => 'ClaudeBot',                         // https://platform.claude.com/docs/en/api/ip-addresses
         'cms-checker'                   => 'CMS Checker',
         'cortex-xpanse'                 => 'Cortex Xpanse',
         'dataforseo-bot'                => 'DataForSEO Link Bot',               // https://dataforseo.com/dataforseo-bot
@@ -140,11 +167,35 @@ class BottleBot {
         'duckduckgo'                    => 'DuckDuckGo',
         'facebookexternal'              => 'Facebook External',
         'genomecrawler'                 => 'Nokia Deepfield Genome Crawler',
-        'google'                        => 'Google',
-        'gptbot'                        => 'GPTBot',
+
+        // google - common
+        'googlebot'                     => 'Googlebot',
+        'storebot-google'               => 'Google StoreBot',
+        'google-inspectiontool'         => 'Googlebot Inspection Tool',
+        'googleother'                   => 'Googlebot Other',
+        'google-cloudvertexbot'         => 'Google Cloud Vertext Bot',
+        'google-extended'               => 'Google Extended',
+
+        // google - special case
+        'apis-google'                   => 'Google APIs',
+        'adsbot-google'                 => 'Google AdsBot',
+        'mediapartners-google'          => 'Google Mediapartners',
+        'google-safety'                 => 'Google Safety',
+
+        // google - user
+        'google-cws'                    => 'Google Chrome Web Store',
+        'feedfetcher-google'            => 'Google Feedfetcher',
+        'google-agent'                  => 'Google Agent',
+        'googlemessages'                => 'Google Messages',
+        'googleproducer'                => 'Google Publisher Center',
+        'google-site-verification'      => 'Google Site Verification',
+        'google-speakr'                 => 'Google Read Aloud',
+        'google-'                       => 'Google Other',
+
         'linkcheck'                     => 'LinkCheck',
         'meta-external'                 => 'Meta External',
         'meta-webindexer'               => 'Meta Web Indexer',
+        'mj12bot'                       => 'Majestic MJ12Bot',                  // https://mj12bot.com/
         'msnbot'                        => 'MSN',
         'muckrack'                      => 'MuckRack',
         'oai-searchbot'                 => 'OpenAI',
@@ -152,6 +203,8 @@ class BottleBot {
         'perplexity'                    => 'PerplexityBot',
         'petalbot'                      => 'PetalBot',
         'pinterestbot'                  => 'Pinterestbot',
+        'pipericobt'                    => 'PipericBot',                        // https://piperic.com/bot
+        'qwantbot'                      => 'Qwant Bot',
         'screaming frog'                => 'Screaming Frog SEO',
         'semrushbot'                    => 'SEM Rush',
         'slackbot'                      => 'SlackBot',
@@ -161,7 +214,7 @@ class BottleBot {
         'sogou'                         => 'Sogou',
         'tiktokspider'                  => 'TikTok Spider',
         'visionheight'                  => 'Vision Height',
-        'qwantbot'                      => 'Qwant Bot',
+        'xai-searchbot'                 => 'SpaceX xAI Grok SearchBot',
         'yandex'                        => 'Yandex Bot',
         'zgrab'                         => 'ZGrab',
 
@@ -170,6 +223,7 @@ class BottleBot {
         'go-http-client'                => 'Go HTTP Client',
         'python'                        => 'python',
         'wget'                          => 'Wget',
+        'httpclient'                    => 'HTTP Client',
 
         // known malicious bots
         'libredtail-http'               => '',
