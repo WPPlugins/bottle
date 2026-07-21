@@ -4,7 +4,7 @@ Author URI:             https://www.tecture.com
 Requires at least:      6.7
 Requires PHP:           7.4
 Tested up to:           7.0
-Stable tag:             0.3.3
+Stable tag:             0.3.4
 License:                GPLv3 or later
 License URI:            https://www.gnu.org/licenses/gpl-3.0.html
 Tags:                   bot, security, firewall, throttle
@@ -87,6 +87,11 @@ Today, we run it on all of our sites. We find it protects them while minimizing 
 14. The Proof-of-Work presented to throttled clients.
 
 == Changelog ==
+
+= 0.3.4 =
+* Improvements to indicate when bot IP verification was attempted and succeded or failed, both in logs and in the metrics heatmap
+* Updates to bot list
+* Minor log file handling improvements
 
 = 0.3.3 =
 * Improvements to display of bots on throttle log and user agents tabs

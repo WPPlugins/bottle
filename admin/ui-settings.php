@@ -325,7 +325,11 @@ class BottleSettingsUI {
                         $new = esc_html(str_replace('_', ' ', $cat));
                         $pos = strpos($new, '::verified');
                         if ($pos) {
-                            $new = 'Verified: ' . substr($new, 0, $pos);
+                            $new = esc_html__('Verified', 'bottle') . ': ' . substr($new, 0, $pos);
+                        }
+                        $pos = strpos($new, '::unverified');
+                        if ($pos) {
+                            $new = esc_html__('Not Verified', 'bottle') . ': ' . substr($new, 0, $pos);
                         }
                         echo "'{$new}',";
                     }
@@ -338,7 +342,8 @@ class BottleSettingsUI {
                     foreach ($bot_uas as $cat => $count) {
                         $new = BottleBot::bot_friendly_name($cat);
                         $new = (strlen($new) > 30) ? substr($new,0,30) . '...' : $new;
-                        $new = (str_ends_with($cat, '::verified')) ? "Verified: {$new}" : $new;
+                        $new = (str_ends_with($cat, '::verified')) ? "<span style=\"color:blue\">" . esc_html__('Verified', 'bottle') . ": {$new}</span>" : $new;
+                        $new = (str_ends_with($cat, '::unverified')) ? "<span style=\"color:darkorange\">" . esc_html__('Not Verified', 'bottle') . ": {$new}</span>" : $new;
                         echo "'{$new}',";
                     }
                     ?>
@@ -665,6 +670,7 @@ sub vcl_deliver {
                             <li><span style="color: grey;"><?php esc_html_e('skipped', 'bottle') ?>:</span> <?php esc_html_e("indicates that the test was skipped due to a prior test being triggered (either exclude or throttle)", 'bottle') ?></li>
                             <li><span style="color: blue;"><?php esc_html_e('solved', 'bottle') ?>/<?php esc_html_e('verified', 'bottle') ?>:</span> <?php esc_html_e("indicates that the proof-of-work (PoW) has been solved (or verified from the user's session), allowing the request to pass through without throttling or measurement", 'bottle') ?></li>
                             <li><span style="color: blue;"><?php esc_html_e('bot verified', 'bottle') ?>:</span> <?php esc_html_e("indicates that the bot request's IP address was verified against an authoritative list of bot IPs", 'bottle') ?></li>
+                            <li><span style="color: blue;"><?php esc_html_e('bot not verified', 'bottle') ?>:</span> <?php esc_html_e("indicates that the bot request's IP address count not be verified against an authoritative list of bot IPs; user agent may be forged, or the IP list may be out-of-date", 'bottle') ?></li>
                         </ul>
                     </p>
                     <?php
@@ -696,7 +702,7 @@ sub vcl_deliver {
                         </h2>
                         <p>
                             <?php esc_html_e(
-                                "This is a heatmap showing bot activity, grouped hourly. Note that malicious bots will likely forge their user agent. Bots for which Bottle has verified the IP address will be indicated as \"Verified\"."
+                                "This is a heatmap showing bot activity, grouped hourly. Note that malicious bots will likely forge their user agent. Bots for which Bottle has verified the IP address will be indicated as \"Verified\". Those indicated as \"Not Verified\" are bots which may be forging their user agent."
                             , 'bottle') ?>
                         </p>
                         <div id="bottle-bot-heatmap"></div>

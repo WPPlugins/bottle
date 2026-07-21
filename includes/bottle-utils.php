@@ -129,17 +129,23 @@ class BottleUtils {
         return $writeable;
     }
 
-    public static function log( $ip, $ua, $bot, $verified, $reason, $path ) {
+    public static function log( $ip, $ua, $bot, $verified, $verifiable, $reason, $path ) {
         if ( defined('BOTTLE_LOGGING_ENABLED') and BOTTLE_LOGGING_ENABLED ) {
-            $str = implode('|', [ $ip, $reason, $path, $ua, ($bot) ? 'bot' : '', ($verified) ? 'verified' : '' ]);
+            $str = implode('|', [ $ip, $reason, $path, $ua, ($bot) ? 'bot' : '', ($verified) ? 'verified' : (($verifiable) ? 'unverified' : '') ]);
             $logpath = self::get_log_file_path();
             self::log_string( $str, $logpath );
         }
     }
 
-    public static function log_bot( $ip, $ua, $verified, $path ) {
+    public static function log_bot( $ip, $ua, $verified, $is_verifiable_bot, $path ) {
         if ( defined('BOTTLE_LOGGING_ENABLED') and BOTTLE_LOGGING_ENABLED ) {
-            $str = implode('|', [ $ip, ($verified) ? $ua . '::verified' : $ua, $path ]);
+            $verified_str = '';
+            if ( $is_verifiable_bot and $verified ) {
+                $verified_str = '::verified';
+            } else if ( $is_verifiable_bot and ! $verified ) {
+                $verified_str = '::unverified';
+            }
+            $str = implode('|', [ $ip, $ua . $verified_str, $path ]);
             $logpath = self::get_bot_log_file_path();
             self::log_string( $str, $logpath );
         }
@@ -343,6 +349,7 @@ class BottleUtils {
                 $whitelist = $fs->get_contents_array( $file_path );
                 unset($fs);
             } else {
+                unset($fs);
                 return false;
             }
         }
@@ -447,6 +454,7 @@ class BottleRequest {
 
 	public bool $is_bot;
     public bool $is_verified_bot;
+    public bool $is_verifiable_bot;
     
     //public string $session_id;
 	//public BottleSessionJWT $session;
@@ -468,6 +476,7 @@ class BottleRequest {
 
         $this->is_bot = false;
         $this->is_verified_bot = false;
+        $this->is_verifiable_bot = false;
     }
 
     public function init() {
@@ -511,7 +520,8 @@ class BottleRequest {
             $this->agent_token = $bot;
 
             $lists_to_check = BottleBot::get_bot_lists_by_token( $this->agent_token );
-            if ( $lists_to_check ) {
+            if ( $lists_to_check and sizeof($lists_to_check) > 0 ) {
+                $this->is_verifiable_bot = true;
                 foreach ($lists_to_check as $list) {
                     $this->is_verified_bot = BottleUtils::test_ip_against_list( $this->ip, $list );
                     if ($this->is_verified_bot) {

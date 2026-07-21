@@ -361,7 +361,7 @@ class BottlePipeline {
 				$pow = new BottlePow( $this );
 				if ( ! $pow->has_pow_cookie_to_check() ) {
 					//http_response_code(429); // this caused performance problem
-					BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $result->reason, $result->uri );
+					BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $this->req->is_verifiable_bot, $result->reason, $result->uri );
 					$this->exit_pipeline_with_pow( $pow );
 					exit();
 				} else if ( $pow->verify_pow( $this->pow_difficulty )) {
@@ -369,7 +369,7 @@ class BottlePipeline {
 					BottleUtils::debug_log(' --->>> bottle humanity permitted <<<--- ' . $this->req->ip . ' ' . $this->session_id . ' ' . $this->req->path);
 				} else {
 					//http_response_code(429); // this caused performance problem
-					BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $result->reason, $result->uri );
+					BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $this->req->is_verifiable_bot, $result->reason, $result->uri );
 					$this->exit_pipeline_with_pow( $pow );
 					exit();
 				}
@@ -377,11 +377,11 @@ class BottlePipeline {
 		}
 
 		if ( $result->result == BOTTLE_RESULT_THROTTLE ) {
-			BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $result->reason, $result->uri );
+			BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $this->req->is_verifiable_bot, $result->reason, $result->uri );
 			$this->exit_pipeline_with_throttle( $result->message );
 			exit();
 		} else if ( $result->result == BOTTLE_RESULT_BLOCK ) {
-			BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $result->reason, $result->uri );
+			BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $this->req->is_verifiable_bot, $result->reason, $result->uri );
 			$this->exit_pipeline_abrupt();
 			exit();
 		} else {
@@ -485,7 +485,7 @@ class BottlePipeline {
 		$this->is_finished = true;
 
 		if ($this->req->is_bot) {
-			BottleUtils::log_bot( $this->req->ip, $this->req->user_agent, $this->req->is_verified_bot, $this->req->path );
+			BottleUtils::log_bot( $this->req->ip, $this->req->user_agent, $this->req->is_verified_bot, $this->req->is_verifiable_bot, $this->req->path );
 		}
 
 		if ($this->logging_requests_enabled) {
@@ -577,6 +577,8 @@ class BottlePipeline {
 							$action = 'pow_solved';
 						} else if ($this->req->is_verified_bot) {
 							$action = 'verified';
+						} else if ($this->req->is_bot and $this->req->is_verifiable_bot) {
+							$action = 'unverified';
 						} else {
 							$action = 'pass';
 						}

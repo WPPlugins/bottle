@@ -92,6 +92,7 @@ class BottleBot {
         // bots
         'applebot'                      => ['apple'],
         'ahrefsbot'                     => ['ahrefs-bot'],
+        'ahrefssiteaudit'               => ['ahrefs-bot'],
         'bingbot'                       => ['bing'],
         'ccbot'                         => ['ccbot'],
 
@@ -139,7 +140,8 @@ class BottleBot {
 
         // crawler and ai bots
         'affsignalcrawler'              => 'AffsignalCrawler',                  // https://affsignal.com/bot
-        'ahrefsbot'                     => 'Ahrefs Bot',
+        'ahrefsbot'                     => 'Ahrefs Bot',                        // https://ahrefs.com/robot
+        'ahrefssiteaudit'               => 'Ahrefs Site Audit',
         'amazonbot'                     => 'Amazon Bot',
         'amzn-searchbot'                => 'Amazon Search Bot',
         'amzn-user'                     => 'Amazon User Bot',
@@ -193,6 +195,7 @@ class BottleBot {
         'google-'                       => 'Google Other',
 
         'linkcheck'                     => 'LinkCheck',
+        'linkupbot'                     => 'LinkUpBot',                        // https://www.linkup.com/linkup-bot
         'meta-external'                 => 'Meta External',
         'meta-webindexer'               => 'Meta Web Indexer',
         'mj12bot'                       => 'Majestic MJ12Bot',                  // https://mj12bot.com/

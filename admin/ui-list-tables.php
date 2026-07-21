@@ -277,6 +277,7 @@ class Bottle_UAs_List extends Bottle_List {
         foreach ( $ua_counts as $ua => $count ) {
             $bot = str_contains($ua, '::bot');
             $verified = str_contains($ua, '::verified');
+            $unverified = str_contains($ua, '::unverified');
             $pos = strpos($ua, '::');
             $friendly = '';
             if ($pos) {
@@ -286,8 +287,12 @@ class Bottle_UAs_List extends Bottle_List {
                     $friendly = '';
                 } else if ( str_contains( $friendly, 'Generic') ) {
                     $friendly = ' (Generic)';
+                } else if ( $verified ) {
+                    $friendly = ' (' . $friendly . (($verified) ? ' - <span style="color: blue">' . esc_html__('Verified', 'bottle') . '</span>' : '') . ')';
+                } else if ( $unverified ) {
+                    $friendly = ' (' . $friendly . (($unverified) ? ' - <span style="color: darkorange">' . esc_html__('Not Verified', 'bottle') . '</span>' : '') . ')';
                 } else {
-                    $friendly = ' (' . $friendly . (($verified) ? ' - <span style="color: blue">Verified</span>' : '') . ')';
+                    $friendly = ' (' . $friendly . ')';
                 }
             }
             

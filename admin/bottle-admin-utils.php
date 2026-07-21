@@ -100,10 +100,18 @@ class BottleAdminUtils {
             fclose($file);
         };
 
-        $count = 0;
+        $count = 1;
         $final = [];
         foreach ($fileData( $filePath ) as $line) {
-            $count++;    
+
+            if ( $maxLines > -1 and $count > $startLine + $maxLines) {
+                break;
+            }
+
+            // this breaks us out when we've exceeded a "page"
+            if ( $maxLines > 0 and $count >= $startLine + $maxLines ) {
+                break;
+            }
             
             if  ( 
                     $count >= $startLine and
@@ -117,9 +125,7 @@ class BottleAdminUtils {
                 $final[] = $line;
             }
 
-            if ( $maxLines > 0 and $count >= $startLine + $maxLines ) {
-                break;
-            }
+            $count++;
             
         }
         return [
@@ -155,7 +161,6 @@ class BottleAdminUtils {
 
             for ( $i = $start; $i <= $end; $i++ ) {
                 $file = $files[$i];
-
 
                 $data_obj = self::get_sidecar_from_log_file( $file );
                 $obj = [];
@@ -216,6 +221,7 @@ class BottleAdminUtils {
                         $categories[$cat] += $count;
                     }
                 }
+                unset($data_obj);
             }
 
             asort($categories);
@@ -263,10 +269,10 @@ class BottleAdminUtils {
         if ($path and file_exists($path)) {
             $out = self::read_file_from_line( $path, 2, 1 ); // exclude the php line
             $obj = unserialize($out['lines'][0]);
+            unset($out);
             return $obj;
         }
         return false;
-
     }
 
     // add the php header to block access
@@ -355,6 +361,7 @@ class BottleAdminUtils {
      */
     public static function build_log_sidecar( $file ) {
 
+        $out = null;
         $result = false;
         $obj = self::get_sidecar_from_log_file( $file );
 
@@ -365,9 +372,12 @@ class BottleAdminUtils {
             $out = self::read_file_from_line( $file, $left_off, BOTTLE_MAX_LINES_TO_PROCESS );
             $lines = $out['lines'];
 
-            // start with existing sidecar and pick up where we left off
-            $result = self::process_data_for_sidecar( $lines, $obj['categories'], $obj['intervals'] );
-            $result['line_number'] = $out['count'];
+            // only process when we need to
+            if ( sizeof($lines) > 0 ) {
+                // start with existing sidecar and pick up where we left off
+                $result = self::process_data_for_sidecar( $lines, $obj['categories'], $obj['intervals'] );
+                $result['line_number'] = $out['count'];
+            }
         } else {
             $out = self::read_file_from_line( $file, 1, BOTTLE_MAX_LINES_TO_PROCESS );
             $lines = $out['lines'];
@@ -381,6 +391,7 @@ class BottleAdminUtils {
 
         unset($obj);
         unset($result);
+        unset($out);
     }
 
     /**
@@ -393,7 +404,7 @@ class BottleAdminUtils {
      */
     private static function process_data_for_sidecar( $data, $categories = [], $intervals_array = [], $increment = 'hour' ) {
 
-        if ( ! is_array($data) and sizeof($data) > 0 ) {
+        if ( ! is_array($data) or sizeof($data) == 0 ) {
             return false;
         }
 
@@ -578,6 +589,9 @@ class BottleAdminUtils {
             case 'verified':
                 return '<span style="color: blue;"><span class="dashicons dashicons-yes-alt"></span> ' . esc_html__('Bot Verified', 'bottle') . '</span>';
                 break;
+            case 'unverified':
+                return '<span style="color: darkorange;"><span class="dashicons dashicons-no-alt"></span> ' . esc_html__('Bot Not Verified', 'bottle') . '</span>';
+                break;
             case 'exclude':
                 return '<span style="color: blue;"><span class="dashicons dashicons-minus"></span> ' . esc_html__('Exclude', 'bottle') . '</span>';
                 break;
@@ -694,13 +708,14 @@ class BottleAdminUtils {
                     case 'solved':
                     case 'verified':
                         $newstr .= '<span style="color: blue;">' . $concat . '</span><br />';
-                        break;
+                        break;                        
                     case 'skipped':
                     case 'disabled':
                         $newstr .= '<span style="color: grey;">' . $concat . '</span><br />';
                         break;
                     case 'requested':
                     case 'throttle':
+                    case 'unverified':
                         $newstr .= '<span style="color: darkorange;">' . $concat . '</span><br />';
                         break;
                     case 'block':
@@ -873,17 +888,21 @@ class BottleAdminUtils {
                             $dt->setTimezone( wp_timezone() );
                             $botstr = '';
                             if ($items[5]) {
-                                $botstr = (($items[5] === 'bot') ? 'Bot' : '') . (($items[6]) ? ' (verified)' : '');
+                                $botstr = (($items[5] === 'bot') ? 'Bot' : '');
                             }
                             $ua = $items[4];
-                            $verified = str_contains($ua, '::verified');
+                            $verified = $items[6];
                             $friendly = BottleBot::bot_friendly_name($ua);
                             if ( $friendly == $ua ) {
                                 $friendly = '';
                             } else if ( str_contains( $friendly, 'Generic') ) {
                                 $friendly = ' (Generic)';
                             } else {
-                                $friendly = ' (' . $friendly . (($verified) ? ' - <span style="color: blue">Verified</span>' : '') . ')';
+                                if ( $verified == 'verified' ) {
+                                    $friendly = ' (' . $friendly . (($verified) ? ' - <span style="color: blue">' . esc_html__('Verified', 'bottle') . '</span>' : '') . ')';
+                                } else {
+                                    $friendly = ' (' . $friendly . (($verified) ? ' - <span style="color: darkorange">' . esc_html__('Not Verified', 'bottle') . '</span>' : '') . ')';
+                                }
                             }
 
                             $newitem = [
