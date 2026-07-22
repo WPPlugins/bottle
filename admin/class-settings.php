@@ -36,7 +36,7 @@ class BottleSettings {
             ],
             'request_rate' => [
                 'name'                                          => esc_html__('Request Rate per IP', 'bottle'),
-                'description'                                   => esc_html__('Calculates a page request rate per second per IP address and provides a throttle rate limiter. This should be layered with the session rate throttle. For bots that don\'t process cookies, this is a backup throttle. Set this a high value so that legitimate NAT clients are not mistakenly throttled.', 'bottle'),
+                'description'                                   => esc_html__('Calculates a page request rate per second per IP address and provides a throttle rate limiter. This should be layered with the session rate throttle. For bots that don\'t process cookies, this is a backup throttle. Set this to a high value so that legitimate NAT clients are not mistakenly throttled.', 'bottle'),
                 'settings'                                      => [
                     'rate_per_ip_enabled'                       => ['default' => 0, 'name' => esc_html__('Enabled', 'bottle'), 'type' => 'toggle'],
                     'rate_per_ip_requests_count'                => ['default' => 2, 'name' => esc_html__('Rate per IP (req / second)', 'bottle'), 'type' => 'number'],

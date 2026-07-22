@@ -4,7 +4,7 @@ Author URI:             https://www.tecture.com
 Requires at least:      6.7
 Requires PHP:           7.4
 Tested up to:           7.0
-Stable tag:             0.3.4
+Stable tag:             0.3.5
 License:                GPLv3 or later
 License URI:            https://www.gnu.org/licenses/gpl-3.0.html
 Tags:                   bot, security, firewall, throttle
@@ -72,21 +72,26 @@ Today, we run it on all of our sites. We find it protects them while minimizing 
 == Screenshots ==
 
 1. Bottle offers a range of configurable tools, stats, and logging.
-2. A live requests log shows all requests and helps you configure each of the throttle tools.
-3. The throttle log shows which requests were throttled and why. It also shows when the PoW is solved and allows a client to bypass the throttle.
-4. The paths log shows which URLs triggered the throttles, and the number of throttles per URL.
-5. The IPs log shows which IPs triggered the throttles, and the number of throttles per IP.
-6. Session IP Throttle is a tool that can throttle IPs that create too many new sessions too quickly.
-7. Session Rate Throttle is a tool that can throttle sessions that request too many pages too quickly.
-8. Request Rate per IP is a tool that throttles IPs that request too many pages too quickly.
-9. Overall Page Matching Throttle is a tool that throttles a specific section of a website that is being abused by bots. (For instance, the courses catalog.) This is useful when a large website is being scraped by a bot network with rotating IPs.
-10. 404s is a tool that can block IPs that make requests for too many non-existant static files. Or, it can throttle IPs that request too many non-existant pages.
-11. Exclude is a tool that lets you configure overrides for the throttle tools (URL begins with, URL contains, and IP address).
-12. Proof-of-Work is an cryptographic puzzle displayed to users instead of an outright 429 HTTP code (throttle). Many bots do not process JavaScript and will not solve puzzles. The length is the complexity of the puzzle. A larger number generally takes longer to solve, so this is a measure of how long a delay your legitimate users will face when throttled.
-13. Logging options includes log location and rotation settings. We recommend using the Request Logging tool only for setup or debugging and leave it disabled the rest of the time.
-14. The Proof-of-Work presented to throttled clients.
+2. A heatmap shows the level of throttle activity per throttle type, grouped hourly.
+3. A bot heatmap indicates the level of website usage per bot. Note that some bots are verified by IP address. (Bots may forge their reported user agent.)
+4. The Live Requests log shows all requests, including reverse DNS lookup, identified bot, bot IP verification status, and throttle action. Its purpose is to help you configure each of the throttle tools.
+5. The Throttle log shows which requests were throttled and why, including IP, user agent, bot, and bot verification status. It also shows when the PoW is solved (which allows a client to bypass the throttle).
+6. The User Agents log shows which user agents were throttled. This can be useful for identifying forged user agents, scrapers, security tools, and more.
+7. The Paths log shows which URLs triggered throttles. This can be helpful if there are patterns of abuse, or if certain parts of the site are being scraped.
+8. The IPs log shows which IPs triggered the throttles, and the number of throttles per IP.
+9. Session throttle settings allow you to throttle IPs that create too many sessions too quickly, and throttle sessions that access too many pages too quickly.
+10. Request rates by IP address and by bot type allow you to throttle abusers. Verified bots can be provided a higher rate.
+11. Overall Page Matching Throttle is a tool that throttles a specific section of a website that is being abused by bots. (For instance, the courses catalog.) This is useful when a large website is being scraped by a bot network with rotating IPs.
+12. 404s is a tool that can block IPs that make requests for too many non-existant static files. Or, it can throttle IPs that request too many non-existant pages.
+13. Exclude is a tool that lets you configure overrides for the throttle tools (URL begins with, URL contains, and IP address). Known infrastructure services such as Stripe and Pingdom are verified by IP address and can be excluded from all throttles.
+14. Proof-of-Work is an cryptographic puzzle displayed to users instead of an outright 429 HTTP code (throttle). Many bots do not process JavaScript and will not solve puzzles. The length is the complexity of the puzzle. A larger number generally takes longer to solve, so this is a measure of how long a delay your legitimate users will face when throttled.
+15. Logging options includes log location and rotation settings. We recommend using the Request Logging tool only for setup or debugging and leave it disabled the rest of the time.
+16. The Proof-of-Work presented to throttled clients.
 
 == Changelog ==
+
+= 0.3.5 =
+* Fixed issue with log cleanup cron
 
 = 0.3.4 =
 * Improvements to indicate when bot IP verification was attempted and succeded or failed, both in logs and in the metrics heatmap

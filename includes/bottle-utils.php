@@ -175,12 +175,12 @@ class BottleUtils {
             $now = new DateTime('now');
             foreach ( $files as $file ) {
                 $filename = basename( $file );
-                preg_match( '/wordpress-bottle-(\d{8})\.log/', $filename, $matches );
-                if ( $matches and sizeof( $matches ) == 2 ) {
-                    $datestr = $matches[1];
+                preg_match( '/wordpress-bottle-([A-Za-z]*)-?(\d{8})\.log/', $filename, $matches );
+                if ( $matches and sizeof( $matches ) == 3 ) {
+                    $datestr = $matches[2];
                     $filedate = DateTime::createFromFormat( 'Ymd', $datestr );
                     $interval = $now->diff( $filedate );
-                    BottleUtils::debug_log( 'cron - log file date ' . $filedate->format('Y-m-d') . ' is ' . $interval->days . ' days old' );
+                    BottleUtils::debug_log( 'cron - log file ' . $file . ' date ' . $filedate->format('Y-m-d') . ' is ' . $interval->days . ' days old' );
                     if ( $interval->days > BOTTLE_LOGGING_KEEP_DAYS ) {
                         BottleUtils::debug_log( 'cron - deleting old log file ' . $file );
                         wp_delete_file( $file );
