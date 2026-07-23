@@ -412,11 +412,6 @@ class BottlePipeline {
 		return; // <------ let all of wordpress load
 	}
 
-	public function exit_pipeline_with_skip() {
-		$this->finish();
-		return; // <------ let all of big, bad wordpress load, baby!
-	}
-
 	//////////////////////////////////////////////
 	/////////////// aborted exists ///////////////
 	//////////////////////////////////////////////
@@ -426,6 +421,10 @@ class BottlePipeline {
 
 	// present the PoW page:
 	public function exit_pipeline_with_pow( $pow, $auto = true ) {
+
+		// Prevent caching
+		$this->nocache_headers();
+
 		$data = $pow->try_to_reset_pow_data();
 		$this->session->persist_session();
 		$pow->write_page( $auto );
@@ -445,6 +444,9 @@ class BottlePipeline {
 	// display a throttle and 429
 	public function exit_pipeline_with_throttle( $message ) {
 
+		// Prevent caching
+		$this->nocache_headers();
+
 		//echo '<h1>Throttled, please try again in a few minutes</h1>';
 		printf( '<h1>%s</h1>',
 			esc_html( BottleUtils::safe_const('BOTTLE_STR_THROTTLED', 'Throttled, please try again in a few minutes') )
@@ -460,6 +462,10 @@ class BottlePipeline {
 
 	// abruptly exit due to block
 	public function exit_pipeline_abrupt() {
+
+		// Prevent caching
+		$this->nocache_headers();
+		
 		$this->session->persist_session();
 		$this->finish();
 		exit(); // <------ abort
@@ -593,6 +599,14 @@ class BottlePipeline {
 		BottleUtils::debug_log( 'finished ' . floor(floatval(microtime(true) - $this->start) * 1000) . ' ms ' . BottleUtils::mem_convert(memory_get_usage() - $this->start_memory) );
 		
 		BottleUtils::debug_log( '--------------------------------------' );
+	}
+
+	/** outputs nocache headers so that varnish - if configured - won't mistakenly cache the throttle output **/
+	private function nocache_headers() {
+		// Prevent caching
+		header('Cache-Control: no-cache, no-store, must-revalidate'); // HTTP 1.1
+		//header('Pragma: no-cache'); // HTTP 1.0
+		header('Expires: 0'); // Proxies
 	}
 
 	public function __destruct() {
