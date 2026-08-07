@@ -4,7 +4,7 @@ Author URI:             https://www.tecture.com
 Requires at least:      6.7
 Requires PHP:           7.4
 Tested up to:           7.0
-Stable tag:             0.3.6
+Stable tag:             0.3.7
 License:                GPLv3 or later
 License URI:            https://www.gnu.org/licenses/gpl-3.0.html
 Tags:                   bot, security, firewall, throttle
@@ -89,6 +89,10 @@ Today, we run it on all of our sites. We find it protects them while minimizing 
 16. The Proof-of-Work presented to throttled clients.
 
 == Changelog ==
+
+= 0.3.7 =
+* Bug fix for malformed log files (can happen if server runs out of disk space)
+* Added more bots and verifications
 
 = 0.3.6 =
 * Output nocache header under throttle conditions so 429s are not mistakenly cached by varnish

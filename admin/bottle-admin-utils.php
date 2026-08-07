@@ -306,8 +306,20 @@ class BottleAdminUtils {
                             $json = json_decode( $body );
                             foreach ( $json->prefixes as $line ) {
                                 if (property_exists( $line, 'ipv4Prefix' )) {
+                                    // todo validate IP
                                     $converted .= $line->ipv4Prefix . PHP_EOL;
                                 }
+                            }
+                            $body = $converted;
+
+                        // seranking uses data instead of prefex
+                        // https://help.seranking.com/hc/en-us/articles/23020353159964-SERankingBacklinksBot-Crawler
+                        } else if ( $obj['type'] == 'json-data' ) {
+                            $converted = '';
+                            $json = json_decode( $body );
+                            foreach ( $json->data as $line ) {
+                                // todo validate IP
+                                $converted .= $line . PHP_EOL;
                             }
                             $body = $converted;
 
@@ -320,6 +332,7 @@ class BottleAdminUtils {
                                     $ip = substr( $line, 0, $comma_pos );
                                     // only want ipv4 for now
                                     if ( ! strpos($ip, ':') ) {
+                                        // todo validate IP
                                         $converted .= $ip . PHP_EOL;
                                     }
                                 }
@@ -331,6 +344,7 @@ class BottleAdminUtils {
                             foreach(preg_split("/((\r?\n)|(\r\n?))/", $body) as $line){
                                 if ( ! str_starts_with( $line, '#' ) ) {
                                     $ip = trim($line);
+                                    // todo validate ip
                                     $converted .= $ip . PHP_EOL;
                                 }
                             }
@@ -477,19 +491,21 @@ class BottleAdminUtils {
         foreach ( $data as $line ) {
             $item = explode('|', $line);
             $date = DateTime::createFromFormat('Y-m-d H:i:s', $item[0]);
-            
-            $key = $date->format($interval_format) . $interval_append;
-            $category = $item[2]; // reason in position 3
+            // if the date is not valid, the line is malformed.
+            if ( $date ) {
+                $key = $date->format($interval_format) . $interval_append;
+                $category = $item[2]; // reason in position 3
 
-            if (!isset($intervals_array[$key][$category])) {
-                $intervals_array[$key][$category] = 0; // initialize missing element
-            }
-            $intervals_array[$key][$category]++; // increment the category count
+                if (!isset($intervals_array[$key][$category])) {
+                    $intervals_array[$key][$category] = 0; // initialize missing element
+                }
+                $intervals_array[$key][$category]++; // increment the category count
 
-            if (!isset($intervals_array[$key]['count'])) {
-                $intervals_array[$key]['count'] = 0;
+                if (!isset($intervals_array[$key]['count'])) {
+                    $intervals_array[$key]['count'] = 0;
+                }
+                $intervals_array[$key]['count']++; // increment the total
             }
-            $intervals_array[$key]['count']++; // increment the total
         }
 
         return [

@@ -65,6 +65,11 @@ class BottleBot {
                                             'url'   => 'https://openai.com/searchbot.json',
                                             'type'  => 'json'
                                         ],
+
+        'seranking'                     =>  [
+                                            'url'   => 'https://api.seranking.com/backlinks-bot-ips',
+                                            'type'  => 'json-data'
+                                        ],
         // monitoring
         'pingdom'                       =>  [
                                             'url'   => 'https://my.pingdom.com/probes/ipv4',
@@ -130,6 +135,8 @@ class BottleBot {
         'gptbot'                        => ['oai-gptbot'],
         'chatgpt-user'                  => ['oai-chatgpt-user'],
         'oai-searchbot'                 => ['oai-searchbot'],
+
+        'seranking'                     => ['seranking'],
         
         // testing only
         'nark'                          => ['nark'],
@@ -195,7 +202,8 @@ class BottleBot {
         'google-'                       => 'Google Other',
 
         'linkcheck'                     => 'LinkCheck',
-        'linkupbot'                     => 'LinkUpBot',                        // https://www.linkup.com/linkup-bot
+        'linkupbot'                     => 'LinkUpBot',                         // https://www.linkup.com/linkup-bot
+        'mapleads'                      => 'MapLeads',                          // https://mapleads.ai
         'meta-external'                 => 'Meta External',
         'meta-webindexer'               => 'Meta Web Indexer',
         'mj12bot'                       => 'Majestic MJ12Bot',                  // https://mj12bot.com/
@@ -209,6 +217,7 @@ class BottleBot {
         'pipericobt'                    => 'PipericBot',                        // https://piperic.com/bot
         'qwantbot'                      => 'Qwant Bot',
         'screaming frog'                => 'Screaming Frog SEO',
+        'seranking'                     => 'SERankingBacklinksBot',             // https://seranking.com/backlinks-crawler
         'semrushbot'                    => 'SEM Rush',
         'slackbot'                      => 'SlackBot',
         'slack-imgproxy'                => 'SlackBot Image Proxy',
