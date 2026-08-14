@@ -231,7 +231,7 @@ class BottleAdminUtils {
 
             // remove any future elements so we don't plot a big blank space
             $located = array_search( $now_format, array_keys( $intervals_array ) );
-            if ( $located ) {
+            if ( $located !== false ) {
                 $removed = array_splice( $intervals_array, $located + 1 );
             }
 

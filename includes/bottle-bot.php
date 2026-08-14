@@ -152,7 +152,10 @@ class BottleBot {
         'amazonbot'                     => 'Amazon Bot',
         'amzn-searchbot'                => 'Amazon Search Bot',
         'amzn-user'                     => 'Amazon User Bot',
+        
         'applebot'                      => 'Apple Bot',
+        'facebot twitterbot'            => 'Apple iMessenger',                  // https://medium.com/design-bootcamp/apples-imessage-preview-feature-camouflages-as-facebook-and-twitter-crawl-bots-df4f87ffc645
+
         'archive.org'                   => 'Archive.org Bot',
         'baiduspider'                   => 'Baidu Spider',
         'barkrowler'                    => 'Barkrowler',
@@ -168,7 +171,11 @@ class BottleBot {
         'chatgpt-user'                  => 'OpenAI ChatGPT User',
         'oai-searchbot'                 => 'OpenAI SearchBot',
 
+        // claude
         'claudebot'                     => 'ClaudeBot',                         // https://platform.claude.com/docs/en/api/ip-addresses
+        'claude-user'                   => 'Claude User',
+        'claude-searchbot'              => 'Claude SearchBot',
+
         'cms-checker'                   => 'CMS Checker',
         'cortex-xpanse'                 => 'Cortex Xpanse',
         'dataforseo-bot'                => 'DataForSEO Link Bot',               // https://dataforseo.com/dataforseo-bot
@@ -209,6 +216,7 @@ class BottleBot {
         'mj12bot'                       => 'Majestic MJ12Bot',                  // https://mj12bot.com/
         'msnbot'                        => 'MSN',
         'muckrack'                      => 'MuckRack',
+        'netapi'                        => 'NetAPI Bot',                        // https://netapi.com/bot.html
         'oai-searchbot'                 => 'OpenAI',
         'ottokit'                       => 'Otto Kit',
         'perplexity'                    => 'PerplexityBot',
@@ -219,6 +227,8 @@ class BottleBot {
         'screaming frog'                => 'Screaming Frog SEO',
         'seranking'                     => 'SERankingBacklinksBot',             // https://seranking.com/backlinks-crawler
         'semrushbot'                    => 'SEM Rush',
+        'semrush'                       => 'SEM Rush',                          // https://www.semrush.com/bot/
+        'seojuice'                      => 'SEO Juice SearchBot',               // https://seojuice.com/bot
         'slackbot'                      => 'SlackBot',
         'slack-imgproxy'                => 'SlackBot Image Proxy',
         'sleepbot'                      => 'Sleep Bot',
@@ -232,6 +242,7 @@ class BottleBot {
 
         // software for making bots
         'curl'                          => 'curl',
+        'faraday'                       => 'Faraday',                           // https://lostisland.github.io/faraday/#/
         'go-http-client'                => 'Go HTTP Client',
         'python'                        => 'python',
         'wget'                          => 'Wget',

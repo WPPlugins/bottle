@@ -52,7 +52,7 @@ class BottleSettingsUI {
             wp_enqueue_style( 'bootstrap-css', plugin_dir_url( __FILE__ ) . '../assets/css/bootstrap.min.css', [], BOTTLE_VERSION );
             wp_enqueue_script( 'bootstrap-js', plugin_dir_url( __FILE__ ) . '../assets/js/bootstrap.bundle.min.js', ['jquery'], BOTTLE_VERSION, ['in_footer' => true] );
 
-            wp_enqueue_script( 'bottle-plotly', plugin_dir_url( __FILE__ ) . 'js/plotly-3.4.0.min.js', ['jquery'], BOTTLE_VERSION, ['in_footer' => true] );
+            wp_enqueue_script( 'bottle-plotly', plugin_dir_url( __FILE__ ) . 'js/plotly-3.7.0.min.js', ['jquery'], BOTTLE_VERSION, ['in_footer' => true] );
 
             wp_enqueue_style( 'bottle-style', plugin_dir_url( __FILE__ ) . 'css/bottle-admin-style.css', ['bootstrap-css'], BOTTLE_VERSION );
             wp_enqueue_script( 'bottle-ajax', plugin_dir_url( __FILE__ ) . 'js/bottle-ajax.js', ['jquery'], BOTTLE_VERSION, ['in_footer' => true] );
@@ -169,27 +169,29 @@ class BottleSettingsUI {
 
                 const categories = [
                     <?php
-                    foreach ($cats as $cat => $count) {
+                    $filtered = array_filter($cats, function($cat) {
+                        return $cat != 'PoW_solved';
+                    }, ARRAY_FILTER_USE_KEY);
+                    foreach ($filtered as $cat => $count) {
                         // hack to capitalize "IP"
                         if ($cat == BOTTLE_REASON_SESSION_IPS) {
                             $cat = 'session_IPs';
                         }
                         // hack to capitalize words
-                        $new = esc_html(ucwords(str_replace('_', ' ', $cat)));
-                        if ($cat != 'PoW_solved') {
-                            echo "'{$new}',";
-                        }
+                        $new = ucwords(str_replace('_', ' ', $cat));
+                        echo "'" . esc_attr($new) . "',";
                     }
                     ?>
                 ];
 
                 const pow_categories = [
                     <?php
-                    foreach ($cats as $cat => $count) {
-                        $new = esc_html(str_replace('_', ' ', $cat));
-                        if ($cat == 'PoW_solved') {
-                            echo "'{$new}',";
-                        }
+                    $filtered = array_filter($cats, function($cat) {
+                        return $cat == 'PoW_solved';
+                    }, ARRAY_FILTER_USE_KEY);
+                    foreach ($filtered as $cat => $count) {
+                        $new = str_replace('_', ' ', $cat);
+                        echo "'" . esc_attr($new) . "',";
                     }
                     ?>
                 ];
@@ -197,46 +199,48 @@ class BottleSettingsUI {
                 const interval_data = [
                     <?php
                     foreach ($hours as $hour) {
-                        $adj = esc_html($intervals[$hour]['adj_date']);
-                        echo "'{$adj}',";
+                        echo "'" . esc_attr($intervals[$hour]['adj_date']) . "',";
                     }
                     ?>
                 ];
 
                 const multi = [
                     <?php
-                    foreach ($cats as $cat => $count) {
-                        if ($cat != 'PoW_solved') {
-                            echo '[';
-                            foreach ($intervals as $item) {
-                                if (array_key_exists($cat, $item)) {
-                                    $esc = esc_html($item[$cat]);
-                                    echo "{$esc},";
-                                } else {
-                                    echo "0,";
-                                }
+                    $filtered = array_filter($cats, function($cat) {
+                        return $cat != 'PoW_solved';
+                    }, ARRAY_FILTER_USE_KEY);
+                    foreach ($filtered as $cat => $count) {
+                        echo '[';
+                        foreach ($intervals as $item) {
+                            if (array_key_exists($cat, $item)) {
+                                echo esc_attr($item[$cat]) . ",";
+                            } else {
+                                echo "0,";
                             }
-                            echo '],';
                         }
+                        echo '],';
                     }
                     ?>
                 ];
-
                 const pow_multi = [
                     <?php
-                    foreach ($cats as $cat => $count) {
-                        if ($cat == 'PoW_solved') {
-                            echo '[';
-                            foreach ($intervals as $item) {
-                                if (array_key_exists($cat, $item)) {
-                                    $esc = esc_html($item[$cat]);
-                                    echo "{$esc},";
-                                } else {
-                                    echo "0,";
+                    $filtered = array_filter($cats, function($cat) {
+                        return $cat == 'PoW_solved';
+                    }, ARRAY_FILTER_USE_KEY);
+                    $max_pow_solved = 0; // for setting dtick on the colorbar
+                    foreach ($filtered as $cat => $count) {
+                        echo '[';
+                        foreach ($intervals as $item) {
+                            if (array_key_exists($cat, $item)) {
+                                if ($item[$cat] > $max_pow_solved) {
+                                    $max_pow_solved = $item[$cat];
                                 }
+                                echo esc_attr($item[$cat]) . ",";
+                            } else {
+                                echo "0,";
                             }
-                            echo '],';
                         }
+                        echo '],';
                     }
                     ?>
                 ];
@@ -273,7 +277,7 @@ class BottleSettingsUI {
                     },
                     <?php
                     // hide pow chart if unused
-                    if ( array_search( 'PoW_solved', array_keys($cats) ) ) {
+                    if ( array_search( 'PoW_solved', array_keys($cats) ) !== false ) {
                     ?>
                     {
                         z: pow_multi,
@@ -284,7 +288,7 @@ class BottleSettingsUI {
                         hoverongaps: false,
                         autocolorscale: false,
                         colorscale: happycolors,
-                        colorbar: {len: 0.5, xanchor: 'left'},
+                        colorbar: {len: 0.5, xanchor: 'left'<?php if ($max_pow_solved <= 5) { echo ', dtick: 1'; } ?>},
                         xgap: 1,
                         ygap: 1,
                         hovertemplate:  '<i>PoW</i>: %{y}<br />' +
@@ -322,16 +326,16 @@ class BottleSettingsUI {
                 const bot_categories = [
                     <?php
                     foreach ($bot_uas as $cat => $count) {
-                        $new = esc_html(str_replace('_', ' ', $cat));
-                        $pos = strpos($new, '::verified');
-                        if ($pos) {
-                            $new = esc_html__('Verified', 'bottle') . ': ' . substr($new, 0, $pos);
+                        $new = str_replace('_', ' ', $cat);
+                        $vpos = strpos($new, '::verified');
+                        $upos = strpos($new, '::unverified');
+                        if ( $vpos !== false ) {
+                            echo "'" . esc_attr__('Verified', 'bottle') . ': ' . esc_attr(substr($new, 0, $vpos)) . "',";
+                        } else if ( $upos !== false ) {
+                            echo "'" . esc_attr__('Not Verified', 'bottle') . ': ' . esc_attr(substr($new, 0, $upos)) . "',";
+                        } else {
+                            echo "'" . esc_attr($new) . "',";
                         }
-                        $pos = strpos($new, '::unverified');
-                        if ($pos) {
-                            $new = esc_html__('Not Verified', 'bottle') . ': ' . substr($new, 0, $pos);
-                        }
-                        echo "'{$new}',";
                     }
                     ?>
                 ];
@@ -342,9 +346,13 @@ class BottleSettingsUI {
                     foreach ($bot_uas as $cat => $count) {
                         $new = BottleBot::bot_friendly_name($cat);
                         $new = (strlen($new) > 30) ? substr($new,0,30) . '...' : $new;
-                        $new = (str_ends_with($cat, '::verified')) ? "<span style=\"color:blue\">" . esc_html__('Verified', 'bottle') . ": {$new}</span>" : $new;
-                        $new = (str_ends_with($cat, '::unverified')) ? "<span style=\"color:darkorange\">" . esc_html__('Not Verified', 'bottle') . ": {$new}</span>" : $new;
-                        echo "'{$new}',";
+                        if ( str_ends_with($cat, '::verified') ) {
+                            echo "'<span style=\"color:blue\">" . esc_attr__('Verified', 'bottle') . ": " . esc_attr($new) . "</span>',";
+                        } else if ( str_ends_with($cat, '::unverified') ) {
+                            echo "'<span style=\"color:darkorange\">" . esc_attr__('Not Verified', 'bottle') . ": " . esc_attr($new) . "</span>',";
+                        } else {
+                            echo "'" . esc_attr($new) . "',";
+                        }
                     }
                     ?>
                 ];
@@ -352,8 +360,7 @@ class BottleSettingsUI {
                 const bot_interval_data = [
                     <?php
                     foreach ($bot_hours as $hour) {
-                        $adj = esc_html($bot_intervals[$hour]['adj_date']);
-                        echo "'{$adj}',";
+                        echo "'" . esc_attr($bot_intervals[$hour]['adj_date']) . "',";
                     }
                     ?>
                 ];
@@ -364,8 +371,7 @@ class BottleSettingsUI {
                         echo '[';
                         foreach ($bot_intervals as $item) {
                             if (array_key_exists($cat, $item)) {
-                                $esc = esc_html($item[$cat]);
-                                echo "{$esc},";
+                                echo esc_attr($item[$cat]) . ",";
                             } else {
                                 echo "0,";
                             }
@@ -392,7 +398,7 @@ class BottleSettingsUI {
                         hoverongaps: false,
                         autocolorscale: false,
                         colorscale: bot_fierycolors,
-                        colorbar: {len: 1, xanchor: 'right', ypad: 0, xpad: 10},
+                        colorbar: {len: (bot_categories.length <= 25) ? 1 : 0.5, lenmode: 'fraction', xanchor: 'right', ypad: 0, xpad: 10},
                         xgap: 1,
                         ygap: 1,
                         hovertemplate:  '<i>Bot</i>: %{y}<br />' +
