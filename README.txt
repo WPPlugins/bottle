@@ -4,7 +4,7 @@ Author URI:             https://www.tecture.com
 Requires at least:      6.7
 Requires PHP:           7.4
 Tested up to:           7.1
-Stable tag:             0.3.8
+Stable tag:             0.4.0
 License:                GPLv3 or later
 License URI:            https://www.gnu.org/licenses/gpl-3.0.html
 Tags:                   bot, security, firewall, throttle
@@ -89,6 +89,17 @@ Today, we run it on all of our sites. We find it protects them while minimizing 
 16. The Proof-of-Work presented to throttled clients.
 
 == Changelog ==
+
+= 0.4.0 =
+* New feature: Data table pagination
+* New feature: Filter throttle data by IP, user agent, path, or throttle action to better explore or diagnose abusive bots
+* New feature: Status tab with last 24 hour throttle chart to illustrate trend
+* Enhancement: Pulls latest log data from multiple log files, if necessary, so that log data doesn't blank out at the start of a new day
+* Enhancement: Metrics chart improvements
+* Enhancement: Admin performance improvements
+* Enhancement: Restyled admin and added Help menu
+* Enhancement: Attempt to reschedule the cron if it is mistakenly deleted
+* Other minor bug fixes
 
 = 0.3.8 =
 * Updated bots list

@@ -81,6 +81,22 @@ class BottleUtils {
         return $base;
     }
 
+    public static function get_log_files_path_for_last_n_days( $n = 10 ) {
+        $base = self::get_log_base();
+        $files = [];
+        $now = new DateTime('now');
+        for ($i = 0; $i < $n; $i++) {
+            $day = clone $now;
+            $day->modify("-{$i} days");
+            $daystr = $day->format('Ymd');
+            $path = $base . "/wordpress-bottle-{$daystr}.log";
+            if ( file_exists( $path ) ) {
+                array_push( $files, $path );
+            }
+        }
+        return $files;
+    }
+
     public static function get_log_file_path() {
 		$now = new DateTime('now');
 		$nowstr = $now->format('Ymd');
@@ -118,15 +134,26 @@ class BottleUtils {
 			require_once( ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php' );	
 			require_once( ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php' );
 		}
+
+        // make sure proper fs constants are defined so plugin can activate properly
+        if ( ! defined('FS_CHMOD_DIR') ) {
+            define('FS_CHMOD_DIR', (0755 & ~umask()));
+        }
+        if ( ! defined('FS_CHMOD_FILE') ) {
+            define('FS_CHMOD_FILE', (0644 & ~umask()));
+        }
+
         return class_exists( 'WP_Filesystem_Direct' );
     }
 
     public static function test_file_path( $path ) {
-        $fs = new WP_Filesystem_Direct( null );
-        $writeable = @$fs->is_writable($path);
-        $write_string = ($writeable) ? 'writeable' : 'not writeable';
-        BottleUtils::debug_log('testing path ' . $path . ' ' . $write_string);
-        return $writeable;
+        if ( self::test_filesystem_direct() ) {
+            $fs = new WP_Filesystem_Direct( null );
+            $writeable = @$fs->is_writable($path);
+            $write_string = ($writeable) ? 'writeable' : 'not writeable';
+            BottleUtils::debug_log('testing path ' . $path . ' ' . $write_string);
+            return $writeable;
+        }
     }
 
     public static function log( $ip, $ua, $bot, $verified, $verifiable, $reason, $path ) {

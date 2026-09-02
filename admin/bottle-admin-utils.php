@@ -3,10 +3,49 @@ defined( 'ABSPATH' ) or die( 'Error' );
 
 define('BOTTLE_MAX_LINES_TO_PROCESS', 100000);
 
+// memory caching method to prevent file from being read again multiple times in succession
+class DataSingleton {
+    private static $obj = [];
+    private final function __construct() {}
+    public static function get_instance( $file, $lines ) {
+        if ( isset(self::$obj) ) {
+            $key = "$file-$lines";
+            if ( ! array_key_exists($key, self::$obj) ) {
+                self::$obj[$key] = BottleAdminUtils::tail( $file, $lines );
+            }
+            return self::$obj[$key];
+        }
+        return false;
+    }
+}
+
 class BottleAdminUtils {
 
     public static function read_file( $file, $lines ) {
-        return self::tail( $file, $lines );
+        //return self::tail( $file, $lines );
+        return DataSingleton::get_instance( $file, $lines );
+    }
+
+    public static function read_n_lines_from_files( $files, $lines ) {
+        $output = [];
+        if ( is_array($files) and sizeof($files) > 0 ) {
+            foreach ($files as $file) {
+                $data = self::read_file( $file, $lines );
+                $lines_retrieved = sizeof($data);
+
+                // decrement number of lines remaining to retrieve from other files
+                $lines = $lines - $lines_retrieved;
+                BottleUtils::debug_log(' read n lines: ' . $file . ' ' . $lines_retrieved . ' remaining: ' . $lines);
+
+                $output = array_merge( $data, $output );
+
+                // stop when we have enough lines (no lines remaining)
+                if ( $data and is_array($data) and $lines <= 0 ) {
+                    break;
+                }
+            }
+        }
+        return $output;
     }
 
     /**
@@ -18,6 +57,8 @@ class BottleAdminUtils {
 	 * @license http://creativecommons.org/licenses/by/3.0/
 	 */
 	public static function tail($filepath, $lines = 1, $adaptive = true) {
+
+        do_action( 'qm/start', 'tail' );
 
         if ( ! file_exists( $filepath ) ) return false;
 
@@ -75,6 +116,7 @@ class BottleAdminUtils {
 		$output = trim($output);
 
         $output_array = explode("\n", $output);
+        do_action( 'qm/stop', 'tail' );
         return $output_array;
 	}
 
@@ -143,13 +185,13 @@ class BottleAdminUtils {
      * type parameter allows this to filter, such as 'bot' sidecars only.
      */
     public static function get_stats_for_metrics( $type = '' ) {
-        $files = self::get_log_files( $type );
+        $files = self::get_log_files( $type ); // returns [] if none
                 
         $categories = [];
         $intervals_array = [];
         $hours = [];
 
-        if ( $files ) {
+        if ( $files and is_array($files) and sizeof($files) > 0 ) {
             
             asort($files); // not sure if this is necessary, but we do need the dates to be properly sorted
 
@@ -554,7 +596,7 @@ class BottleAdminUtils {
             }
             return $files_array;
         }
-        return false;
+        return [];
     }
 
     // https://stackoverflow.com/questions/6589693/using-pre-tag-to-display-data-in-columns#6589806
@@ -622,7 +664,7 @@ class BottleAdminUtils {
         }
     }
 
-    private static function format_for_reason($data) {
+    public static function format_for_reason($data) {
 
         // concern is that the reason is not enough; need to understand if we decided to throttle or block
 
@@ -898,6 +940,7 @@ class BottleAdminUtils {
                                 'path'      => $items[3],
                             ];
                             break;
+
                         // new throttle log format
                         case 7:
                             $dt = new DateTime( $items[0] );
@@ -923,11 +966,11 @@ class BottleAdminUtils {
 
                             $newitem = [
                                 'time'      => '<span style="white-space: nowrap;">' . $dt->format("Y-m-d H:i:s") . '</span>',
-                                'ip'        => $items[1],
-                                'ua'        => '<span title="' . $items[4] . '">' . $ua . '</span>',
+                                'ip'        => "<span class=\"bottle-filter-link\" onClick=\"filter_stats('log', 'ip', '{$items[1]}');\">{$items[1]}</span>",
+                                'ua'        => "<span title=\"{$items[4]}\" class=\"bottle-filter-link\" onClick=\"filter_stats('log', 'ua', '{$items[4]}');\">{$ua}</span>",
                                 'bot'       => $botstr . $friendly,
-                                'action'    => self::format_for_reason($items[2]),
-                                'path'      => $items[3],
+                                'action'    => "<span class=\"bottle-filter-link\" onClick=\"filter_stats('log', 'action', '{$items[2]}');\">" . self::format_for_reason($items[2]) . "</span>",
+                                'path'      => "<span class=\"bottle-filter-link\" onClick=\"filter_stats('log', 'path', '{$items[3]}');\">{$items[3]}</span>",
                             ];
                             break;
 

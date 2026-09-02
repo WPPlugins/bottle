@@ -20,6 +20,10 @@ class BottleCron {
 
     }
 
+    public function is_cron_scheduled() {
+        return wp_next_scheduled( $this->schedule_name );
+    }
+
     public function callback_setup_cron_schedule( $schedules ) {
         $schedules[$this->schedule_name] = array(
             'interval'  => 60 * 60 * 1, // time in seconds
@@ -29,7 +33,7 @@ class BottleCron {
     }
 
     public function cron_activation() {
-        // make sure this isn't already scheduled (should go in the plugin activate)
+        // make sure this isn't already scheduled
         if ( ! wp_next_scheduled( $this->schedule_name ) ) {
             wp_schedule_event( time(), $this->schedule_name, $this->cron_name );
         }

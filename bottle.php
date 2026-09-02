@@ -4,7 +4,7 @@
  * Plugin Name:       Bottle
  * Plugin URI:        https://www.tecture.com
  * Description:       A simple bot throttling plugin
- * Version:           0.3.8
+ * Version:           0.4.0
  * Author:            benrowland
  * Author URI:        https://www.tecture.com
  * License:           GPLv3 or later
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die;
 }
 
-define('BOTTLE_VERSION', '0.3.8');
+define('BOTTLE_VERSION', '0.4.0');
 define('BOTTLE_PLUGIN_FILE', __FILE__);
 define('BOTTLE_PLUGIN_ABSPATH', dirname( BOTTLE_PLUGIN_FILE ));
 define('BOTTLE_PLUGIN_BASE', plugin_basename( BOTTLE_PLUGIN_FILE ));
@@ -66,6 +66,7 @@ class Bottle {
 		/* possible alternative to trigger_error: https://stackoverflow.com/questions/38233751/show-message-after-activating-wordpress-plugin#38319760 */
 
 		if ( ! BottleUtils::test_filesystem_direct() ) {
+			BottleUtils::debug_log( 'Error: cannot instantiate WP_Filesystem_Direct.' );
 			trigger_error(
 				'Cannot instantiate WP_Filesystem_Direct',
 				E_USER_ERROR
@@ -75,6 +76,7 @@ class Bottle {
 		if( ! file_exists(WPMU_PLUGIN_DIR)) {
 			$fs = new WP_Filesystem_Direct( null );
 			if( ! $fs->mkdir(WPMU_PLUGIN_DIR)) {
+				BottleUtils::debug_log( 'Error: could not create mu-plugin directory.' );
 				trigger_error(
 					'Directory for mu-plugins does not exist and could not be created', 
 					E_USER_ERROR
@@ -84,6 +86,7 @@ class Bottle {
         
 		$target_file = WPMU_PLUGIN_DIR . '/__bottle-mu.php';
 		if( ! copy(plugin_dir_path(__FILE__) . '/includes/__bottle-mu.php', $target_file)) {
+			BottleUtils::debug_log( 'Error: could not copy mu-plugin file.' );
 			trigger_error(
 				'Could not copy mu-plugin file', 
 				E_USER_ERROR

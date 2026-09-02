@@ -5,6 +5,8 @@ if ( ! class_exists( 'WP_List_Table' ) ) {
 	require_once( ABSPATH . 'wp-admin/includes/class-wp-list-table.php' );
 }
 
+define('BOTTLE_LIST_PAGE_SIZE', 25);
+
 /**
  * https://www.sitepoint.com/using-wp-list-table-to-create-wordpress-admin-tables/
  * 
@@ -57,15 +59,22 @@ abstract class Bottle_List extends WP_List_Table {
 
     function prepare_items() {
         $this->_column_headers = [$this->get_columns(), $this->hidden_columns, $this->get_sortable_columns()];
-        $this->set_pagination_args([
-            'total_items' => 1,
-            'per_page' => -1,
-        ]);
 
         // this calls the get_data() method implemented by the class extending Bottle_List
         $data = $this->get_data();
-        $this->items = $data;
-    }
+
+        $per_page = BOTTLE_LIST_PAGE_SIZE;
+        $current_page = $this->get_pagenum();
+        $total_items = sizeof( $data );
+
+        $this->set_pagination_args([
+            'total_items' => $total_items,
+            'per_page' => $per_page,
+        ]);
+
+        $sliced = array_slice( $data, (($current_page - 1) * $per_page), $per_page );
+        $this->items = $sliced;
+    }    
 
     function display() {
         wp_nonce_field( 'bottle-nonce', 'bottle-nonce' );
@@ -140,7 +149,7 @@ class Bottle_Requests_List extends Bottle_List {
     }
 
     function get_data() : array {
-        $data = BottleAdminUtils::tail( BottleUtils::get_request_tracking_log_file_path(), 25 );
+        $data = BottleAdminUtils::tail( BottleUtils::get_request_tracking_log_file_path(), BOTTLE_LIST_PAGE_SIZE );
         if ($data) {
             arsort($data);
             $items = BottleAdminUtils::format_for_table( $data );
@@ -165,7 +174,7 @@ class Bottle_Throttle_List extends Bottle_List {
     }
 
     function get_data() : array {
-        $data = BottleAdminUtils::tail( BottleUtils::get_log_file_path(), 25 );
+        $data = BottleAdminUtils::read_n_lines_from_files(BottleUtils::get_log_files_path_for_last_n_days(7), 1000);
         if ($data) {
             arsort($data);
             $items = BottleAdminUtils::format_for_table( $data );
@@ -186,7 +195,9 @@ class Bottle_Paths_List extends Bottle_List {
     }
 
     function get_data() : array {
-        $data = BottleAdminUtils::log_to_array( BottleAdminUtils::read_file( BottleUtils::get_log_file_path(), 1000 ) );
+        $data = BottleAdminUtils::log_to_array(
+            BottleAdminUtils::read_n_lines_from_files(BottleUtils::get_log_files_path_for_last_n_days(7), 1000)
+        );
         $new = [];
         for ( $i = 0; $i < sizeof($data); $i++ ) {
             if (is_array($data[$i]) and 
@@ -205,7 +216,10 @@ class Bottle_Paths_List extends Bottle_List {
         arsort( $path_counts );
         $items = [];
         foreach ( $path_counts as $path => $count ) {
-            $items[] = ['count' => $count, 'path' => $path];
+            $items[] = [
+                'count'     => $count,
+                'path'      => "<span class=\"bottle-filter-link\" onClick=\"filter_stats('paths', 'path', '{$path}');\">{$path}</span>",
+            ];
         }
         return $items;
     }
@@ -221,7 +235,9 @@ class Bottle_IPs_List extends Bottle_List {
     }
 
     function get_data() : array {
-        $data = BottleAdminUtils::log_to_array( BottleAdminUtils::read_file( BottleUtils::get_log_file_path(), 1000 ) );
+        $data = BottleAdminUtils::log_to_array(
+            BottleAdminUtils::read_n_lines_from_files(BottleUtils::get_log_files_path_for_last_n_days(7), 1000)
+        );
         $new = [];
         for ( $i = 0; $i < sizeof($data); $i++ ) {
             if (is_array($data[$i]) and 
@@ -240,7 +256,10 @@ class Bottle_IPs_List extends Bottle_List {
         arsort( $ip_counts );
         $items = [];
         foreach ( $ip_counts as $ip => $count ) {
-            $items[] = ['count' => $count, 'ip' => $ip];
+            $items[] = [
+                'count'     => $count,
+                'ip'        => "<span class=\"bottle-filter-link\" onClick=\"filter_stats('ips', 'ip', '{$ip}');\">{$ip}</span>",
+            ];
         }
         return $items;
     }
@@ -257,7 +276,9 @@ class Bottle_UAs_List extends Bottle_List {
     }
 
     function get_data() : array {
-        $data = BottleAdminUtils::log_to_array( BottleAdminUtils::read_file( BottleUtils::get_log_file_path(), 1000 ) );
+        $data = BottleAdminUtils::log_to_array(
+            BottleAdminUtils::read_n_lines_from_files(BottleUtils::get_log_files_path_for_last_n_days(7), 1000)
+        );
         $new = [];
         for ( $i = 0; $i < sizeof($data); $i++ ) {
             if (is_array($data[$i]) and sizeof($data[$i]) == 7) {
@@ -298,7 +319,7 @@ class Bottle_UAs_List extends Bottle_List {
             
             $items[] = [
                 'count'     => $count, 
-                'ua'        => $ua, 
+                'ua'        => "<span class=\"bottle-filter-link\" onClick=\"filter_stats('uas', 'ua', '{$ua}');\">{$ua}</span>",
                 'bot'       => ($bot) ? 'Bot' . $friendly : '',
             ];
         }

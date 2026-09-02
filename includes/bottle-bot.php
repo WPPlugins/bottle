@@ -52,6 +52,15 @@ class BottleBot {
                                             'type'  => 'json'
                                         ],
 
+        'duckduckgo'                    =>  [
+                                            'url'   => 'https://duckduckgo.com/duckduckbot.json',
+                                            'type'  => 'json'
+                                        ],
+        'duckassistbot'                 =>  [
+                                            'url'   => 'https://duckduckgo.com/duckassistbot.json',
+                                            'type'  => 'json'
+                                        ],
+
         // ai bots
         'oai-gptbot'                    =>  [
                                             'url'   => 'https://openai.com/gptbot.json',
@@ -100,6 +109,9 @@ class BottleBot {
         'ahrefssiteaudit'               => ['ahrefs-bot'],
         'bingbot'                       => ['bing'],
         'ccbot'                         => ['ccbot'],
+
+        'duckduckgo'                    => ['duckduckgo'],
+        'duckassistbot'                 => ['duckassistbot'],
 
         // google - common
         'googlebot'                     => ['google-common'],
@@ -181,6 +193,7 @@ class BottleBot {
         'dataforseo-bot'                => 'DataForSEO Link Bot',               // https://dataforseo.com/dataforseo-bot
         'dotbot'                        => 'DotBot',
         'duckduckgo'                    => 'DuckDuckGo',
+        'duckassistbot'                 => 'DuckAssistBot',                     // https://duckduckgo.com/duckduckgo-help-pages/results/duckassistbot
         'facebookexternal'              => 'Facebook External',
         'genomecrawler'                 => 'Nokia Deepfield Genome Crawler',
 
@@ -250,6 +263,8 @@ class BottleBot {
 
         // known malicious bots
         'libredtail-http'               => '',
+        'opendirme-credhunt'            => '',
+        'rootevidence'                  => '',
 
         // infrastructure bots that we want to exclude from processing
         'pingdom'                       => 'Pingdom',
@@ -313,7 +328,12 @@ class BottleBot {
                 // if no name field specified in $bots_list, we assume it's a generic bot
                 // that matches a fairly broad string condition.
                 } else {
-                    return "Generic ($string: $ua_string)";
+                    // if the token we made for the bot happens to match exactly to its reported UA, no sense displaying both
+                    if ( $string == $ua_string ) {
+                        return "Generic ($string)";
+                    } else {
+                        return "Generic ($string: $ua_string)";
+                    }
                 }
             }
         }

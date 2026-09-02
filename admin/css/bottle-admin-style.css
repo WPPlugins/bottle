@@ -1,34 +1,73 @@
-/* increase http request column width for Requests tab */
-.bottlelist > thead > tr > th#req_ip {
-  width: 25ch;
-}
-
-.bottle.nav-tabs .nav-link {
-  color: #555;
-}
-.bottle.nav-tabs .nav-link.active {
-  color: #276d27 !important;
-}
-#bottle-tabs {
-  margin-bottom: 1em;
-}
+/* --- three columns on status tab --- */
 
 .bottle-stats-flex {
   font-size: 13px;
   padding: 0px;
+  display: flex;
+  flex-direction: row;
+  gap: 1em;
 }
 
 .bottle-stats-box {
-  border: 2px solid #8ca584; border-radius: 4px; background-color: #ebf1eb;
+  border: 2px solid #8ca584; border-radius: 4px; background-color: #fff;
+  flex-grow: 1;
+  padding: 0.8em;
 }
 
 #bottle-stats-timeframe {
   font-size: 11px;
   color: #999;
   padding-top: 0.5em;
-  padding-bottom: 1.5em;
 }
 
+/* -- requests tab request list -- */
+
+/* increase http request column width for Requests tab */
+.bottlelist > thead > tr > th#req_ip {
+  width: 25ch;
+}
+
+@media screen and (max-width: 1500px) {
+  .bottlelist > thead > tr > th#req_ip {
+    width: 11ch;
+  }
+  /* truncation https://stackoverflow.com/questions/9789723/css-text-overflow-in-a-table-cell#11877033 */
+  .bottlelist {
+    width: 100%;
+  }
+  .bottlelist td {
+    max-width: 10vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bottlelist td div {
+    max-width: 10vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media screen and (max-width: 600px) {
+  .bottle-stats-flex {
+    flex-direction: column;
+  }
+  .bottle-stats-box {
+    margin: 0px !important;
+  }
+}
+
+/* ----- settings box ----- */
+.bottle-settings-box {
+  border: 2px solid #8ca584; border-radius: 4px; margin-bottom: 0.8em; padding: 0.8em;
+  background-color: #fff;
+}
+
+.bottle-flex-header {
+  display: flex;
+}
+
+/* per-setting throttle stats */
 .bottle-stat-tracker {
   font-weight: bold;
   border: 2px solid;
@@ -37,14 +76,7 @@
   margin-bottom: 0em;
   border-radius: 4px;
 }
-
-.bottle-settings-box {
-  border: 2px solid #8ca584; border-radius: 4px; margin-bottom: 0.8em; padding: 0.8em;
-}
-
-.bottle-flex-header {
-  display: flex;
-}
+/* ----- end settings box ----- */
 
 /* From Uiverse.io by zl306 */ 
 .bottle-switch {
@@ -96,4 +128,208 @@
 
 .bottle-toggle:checked + .bottle-slider:before {
   transform: translateX(32px);
+}
+
+/* ----- tabs ----- */
+
+.bottle-btn {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 10px;
+  cursor: pointer;
+  background: transparent;
+  outline: transparent;
+  border: transparent;
+  color: #101927;
+  transition: 300ms all ease-in-out;
+  margin-left: 0.25em;
+  margin-right: 0.25em;
+}
+@media only screen and (max-width: 576px) {
+  .bottle-btn {
+    padding: 10px 8px;
+  }
+}
+.bottle-btn.active {
+  color: #276d27;
+  position: relative;
+}
+.bottle-btn.active::after {
+  content: "";
+  width: 100%;
+  height: 2px;
+  background-color: #276d27;
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+}
+
+.bottle-tabs__pills {
+  width: fit-content;
+  border-bottom: 2px solid rgba(16, 25, 39, 0.2);
+}
+.bottle-tabs__panels {
+  padding: 20px 0;
+}
+.bottle-tabs__panels > div {
+  width: 100%;
+  display: none;
+  gap: 20px;
+}
+.bottle-tabs__panels > div > figure {
+  max-width: 400px;
+  width: 100%;
+  flex-shrink: 0;
+}
+@media only screen and (max-width: 992px) {
+  .bottle-tabs__panels > div > figure {
+    margin: 0 auto;
+  }
+}
+.bottle-tabs__panels > div > figure img {
+  width: 100%;
+  display: block;
+}
+.bottle-tabs__panels > div > div > h4 {
+  font-size: 24px;
+  margin: 10px 0;
+}
+.bottle-tabs__panels > div > div > p {
+  line-height: 1.8;
+}
+.bottle-tabs__panels > div.active {
+  display: block;
+}
+
+/* ------ spinner ------ */
+
+/* https://cssloaders.github.io/#circle */
+.bottle-spinner {
+  --color-1: rgba(0, 0, 0, 0.15);
+  --color-2: rgba(63, 63, 63, 0.25);
+  --color-3: rgba(133, 133, 133, 0.35);
+  --color-4: rgba(202, 202, 202, 0.5);
+  --size: 0.3px;
+
+  width: calc(48 * var(--size));
+  height: calc(48 * var(--size));
+  border-radius: 50%;
+  display: inline-block;
+  position: relative;
+  border: calc(10 * var(--size)) solid;
+  border-color: var(--color-1) var(--color-2) var(--color-3) var(--color-4);
+  box-sizing: border-box;
+  animation: rotation 1s linear infinite;
+
+  /* positioning */
+  margin-bottom: -0.1em;
+  margin-left: 0.1em;
+
+}
+
+.bottle-spinner.large {
+--size: 1.0px !important;
+}
+
+@keyframes rotation {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+/* ------ modal ------ */
+
+#bottle-filter-dialog:modal {
+  background-color: #fff;
+  border: 2px solid #276d27;
+  border-radius: 5px;
+  overscroll-behavior: contain;
+}
+
+#bottle-filter-dialog::backdrop {
+  overflow: hidden;
+	overscroll-behavior: contain;
+}
+
+#bottle-filter-dialog {
+  width: 50vw;
+  height: 50vh;
+  overscroll-behavior: contain;
+  padding: 0px;
+}
+
+#bottle-filter-dialog-data {
+  height: 100%; /* have content fill modal so we can't click inside the modal to close it */
+}
+
+.bottle-modal-center {
+  display: flex;
+  height: 100%;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.bottle-modal-center.hide {
+  display: none !important;
+}
+
+#bottle-filter-dialog .close {
+  position: fixed;
+  right: 25vw;
+  background-color: #276d27;
+  color: #fff;
+  border: 0px;
+  border-radius: 5px;
+  margin: 5px 5px 0px 0px;
+  z-index: 1;
+  cursor: pointer;
+}
+
+.bottle-modal-data {
+  border-collapse: collapse;
+  width: 100%;
+  display: block;
+  position: relative;
+}
+
+.bottle-modal-data > tr:nth-child(even) {
+  background-color: #f2f2f2;
+}
+
+.bottle-modal-data > tr > th {
+  text-align: left;
+  padding: 0.5em;
+  font-weight: normal;
+  position: sticky;
+  top: 0;
+  background-color: #fff;
+  white-space: nowrap;
+}
+
+.bottle-modal-data > tr > td {
+  max-width: 17vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0.5em;
+}
+
+.bottle-modal-data > tr > td:last-child {
+  width: 100vw;
+}
+
+/* hover the modal filter links */
+.bottle-filter-link {
+  cursor: pointer;
+}
+
+.bottle-filter-link:hover {
+  color: #276d27a6;
+  text-decoration: underline;
 }

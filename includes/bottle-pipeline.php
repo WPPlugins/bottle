@@ -227,6 +227,7 @@ class BottlePipeline {
 
 		// exit for localhost
 		if ($this->req->ip == '') {
+			BottleUtils::debug_log( 'xxxxxxx skipping localhost xxxxxxx' );
 			return;
 		}
 
