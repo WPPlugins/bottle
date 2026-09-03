@@ -1,3 +1,5 @@
+.bottle-logo { color: #276d27 }
+
 /* --- three columns on status tab --- */
 
 .bottle-stats-flex {
@@ -27,6 +29,23 @@
   width: 25ch;
 }
 
+/* -- responsive rules for when table row is expanded */
+.bottlelist tr.is-expanded {
+  flex-direction: column;
+}
+
+.bottlelist tr.is-expanded > th {
+  overflow: unset !important;
+}
+
+.bottlelist tr.is-expanded > td {
+  max-width: 50vw;
+}
+
+.bottlelist tr.is-expanded > td > div {
+  max-width: 50vw;
+}
+
 @media screen and (max-width: 1500px) {
   .bottlelist > thead > tr > th#req_ip {
     width: 11ch;
@@ -54,6 +73,11 @@
   }
   .bottle-stats-box {
     margin: 0px !important;
+  }
+}
+@media screen and (max-width: 420px) {
+  .bottle-logo {
+    font-size: .85em;
   }
 }
 
@@ -255,7 +279,8 @@
 }
 
 #bottle-filter-dialog {
-  width: 50vw;
+  max-width: 600px;
+  min-width: 50vw;
   height: 50vh;
   overscroll-behavior: contain;
   padding: 0px;
@@ -279,15 +304,20 @@
   display: none !important;
 }
 
-#bottle-filter-dialog .close {
+/* for centering close button */
+.bottle-modal-header {
+  position: absolute;
+  z-index: 1;
+  right: 21px;
+}
+
+#bottle-filter-dialog .bottle-close {
   position: fixed;
-  right: 25vw;
   background-color: #276d27;
   color: #fff;
   border: 0px;
   border-radius: 5px;
   margin: 5px 5px 0px 0px;
-  z-index: 1;
   cursor: pointer;
 }
 

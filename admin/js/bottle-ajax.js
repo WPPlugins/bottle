@@ -219,6 +219,12 @@ function refresh_log() {
         return;
     }
 
+    // stop refresh when responsive row has been expanded
+    const expanded = jQuery('#' + tab + ' .bottlelist tr.is-expanded');
+    if ( expanded && expanded.length > 0 ) {
+        return;
+    }
+
     switch (tab) {
         case 'settings':
             do_stats(tab);

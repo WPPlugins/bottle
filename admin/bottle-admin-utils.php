@@ -901,7 +901,7 @@ class BottleAdminUtils {
                             $host = self::truncate_string_right( $host, 25 );                            
 
                             $newitem = [
-                                'time'      => '<span style="white-space: nowrap;">' . $dt->format("Y-m-d") . '<br />' . $dt->format("H:i:s") . '</span>',
+                                'time'      => '<nobr>' . $dt->format("Y-m-d") . '</nobr> <nobr>' . $dt->format("H:i:s") . '</nobr>',
                                 'req_ip'    => $items[1] . '<br />' . '<span style="white-space: nowrap;" title="' . $fqdn . '">' . $host . '</span>',
                                 'agent'     => '<span title="' . $items[4] . '">' . $bot_image . $agent . '</span>',
                                 'action'    => self::format_action_cell($items[2]),

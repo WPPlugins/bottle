@@ -126,12 +126,25 @@ class BottlePow {
 
         ?>
 <!DOCTYPE html>
+<html lang="en">
+    <head>
+    <title><?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_CONFIRM', 'Confirming your humanity...') ) ?></title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
+        .bottle-logo { color: #276d27 }
+        @media screen and (max-width: 420px) {
+            .bottle-logo {
+                font-size: .85em;
+            }
+        }
         .lds-grid{color:#276d27}.lds-grid,.lds-grid div{box-sizing:border-box}.lds-grid{display:inline-block;position:relative;width:80px;height:80px}.lds-grid div{position:absolute;width:16px;height:16px;border-radius:50%;background:currentColor;animation:lds-grid 1.2s linear infinite}.lds-grid div:nth-child(1){top:8px;left:8px;animation-delay:0s}.lds-grid div:nth-child(2){top:8px;left:32px;animation-delay:-0.4s}.lds-grid div:nth-child(3){top:8px;left:56px;animation-delay:-0.8s}.lds-grid div:nth-child(4){top:32px;left:8px;animation-delay:-0.4s}.lds-grid div:nth-child(5){top:32px;left:32px;animation-delay:-0.8s}.lds-grid div:nth-child(6){top:32px;left:56px;animation-delay:-1.2s}.lds-grid div:nth-child(7){top:56px;left:8px;animation-delay:-0.8s}.lds-grid div:nth-child(8){top:56px;left:32px;animation-delay:-1.2s}.lds-grid div:nth-child(9){top:56px;left:56px;animation-delay:-1.6s}@keyframes lds-grid{0%,100%{opacity:1}50%{opacity:.5}}
     </style>
+    </head>
+    <body>
     <div style="display: flex; align-items: center; justify-content: center; height: 100vh;">
-        <div style="width: 100vh; margin: 0 auto; text-align: center;">
-            <pre style="color: #276d27;">
+        <div style="width: 100vw; margin: 0 auto; text-align: center;">
+            <pre class="bottle-logo">
 ██████╗  ██████╗ ████████╗████████╗██╗     ███████╗
 ██╔══██╗██╔═══██╗╚══██╔══╝╚══██╔══╝██║     ██╔════╝
 ██████╔╝██║   ██║   ██║      ██║   ██║     █████╗  
@@ -141,7 +154,7 @@ class BottlePow {
             </pre>
 
             <?php if ( ! $auto) { ?>
-            <button type="button" data-process><?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_ACCESS', 'Access Website') ) ?></button><br /><br />
+            <button type="button" data-process><?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_ACCESS', 'Access Website') ) ?></button><br><br>
             <?php } ?>
 
             <div style="font-family: sans-serif;">
@@ -150,7 +163,7 @@ class BottlePow {
         </div>
     </div>
 
-    <script type="text/javascript">
+    <script>
 
     function setCookie(name,value,minutes) {
         var expires = "";
@@ -240,14 +253,14 @@ class BottlePow {
     
     document.querySelector('[data-process]').addEventListener('click', () => {
     <?php } ?>
-        status.innerHTML = `<?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_CONFIRM', 'Confirming your humanity...') ) ?><br /><br />`;
+        status.innerHTML = `<?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_CONFIRM', 'Confirming your humanity...') ) ?><br><br>`;
         status.innerHTML += '<div class="lds-grid"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>';
         
         let timeStart = Date.now();
         let hash = process('<?php echo esc_html($data) ?>', 5).then(
             response => {
                 setCookie('<?php echo esc_html($this->get_pow_key()) ?>',`${response.hash}|${response.nonce}|${Date.now()-timeStart}`,5);
-                //status.innerHTML = `Done in ${Date.now()-timeStart}ms<br />Result: ${response.hash}<br />Nonce: ${response.nonce}<br />`;
+                //status.innerHTML = `Done in ${Date.now()-timeStart}ms<br>Result: ${response.hash}<br>Nonce: ${response.nonce}<br>`;
                 status.innerHTML = `<?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_DONE', 'Done!') ) ?> <a href="<?php echo esc_html($this->pipeline->req->url) ?>"><?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_CONTINUE', 'Continue') ) ?></a>`;
                 <?php if ( $auto) { ?>
                 location.href = `<?php echo esc_html($this->pipeline->req->url) ?>`;
@@ -257,6 +270,7 @@ class BottlePow {
         );
     });
     </script>
+    </body>
 </html>
         <?php
     }

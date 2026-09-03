@@ -186,7 +186,9 @@ class BottleSettingsUI {
             ?>
             <!-- filter modal -->
             <dialog id="bottle-filter-dialog" onClick="jQuery('#bottle-filter-dialog')[0].close();">
-                <button class="close" onClick="jQuery('#bottle-filter-dialog')[0].close();">X</button>
+                <div class="bottle-modal-header">
+                    <button class="bottle-close" onClick="jQuery('#bottle-filter-dialog')[0].close();">X</button>
+                </div>
                 <div class="bottle-modal-center">
                     <div id="bottle-filter-spinner" class="bottle-spinner large"></div>
                 </div>
@@ -530,7 +532,7 @@ class BottleSettingsUI {
             <?php
             } /* end bot metrics */
             ?>
-            <pre style="color: #276d27;">
+            <pre class="bottle-logo">
 ██████╗  ██████╗ ████████╗████████╗██╗     ███████╗
 ██╔══██╗██╔═══██╗╚══██╔══╝╚══██╔══╝██║     ██╔════╝
 ██████╔╝██║   ██║   ██║      ██║   ██║     █████╗  
