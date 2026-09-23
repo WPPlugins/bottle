@@ -12,8 +12,8 @@ class BottleCron {
      */
     public function __construct() {
 
-        $this->schedule_name = "{$this->prefix}_cron";
-        $this->cron_name = "{$this->prefix}_cron";
+        $this->schedule_name = $this->prefix . '_cron';
+        $this->cron_name = $this->prefix . '_cron';
 
         add_filter( 'cron_schedules', [ $this, 'callback_setup_cron_schedule' ]);
         add_action( $this->cron_name, [ $this, 'callback_cron' ]);

@@ -29,7 +29,7 @@ class BottleTestSessionRequestRate extends BottleTestSessionBase {
             $this->result->result = BOTTLE_RESULT_OK;
             $this->result->run_status = BOTTLE_RUN_COMPLETE;
 
-            $measurement = $this->pipeline->session->get_session_var("{$this->pipeline->prefix}_measurement") ?? 0;
+            $measurement = $this->pipeline->session->get_session_var($this->pipeline->prefix . '_measurement') ?? 0;
 
             // initialize these all to 0 to avoid warnings
             $rate = 0;
@@ -40,16 +40,16 @@ class BottleTestSessionRequestRate extends BottleTestSessionBase {
 
             // if measurement is older than 10 minutes, expire it and start fresh
             if ($measurement + $this->pipeline->excess_measurement_window < time()) {
-                $this->pipeline->session->set_session_var("{$this->pipeline->prefix}_measurement", time());
-                $this->pipeline->session->set_session_var("{$this->pipeline->prefix}_request_count", 1);
+                $this->pipeline->session->set_session_var($this->pipeline->prefix . '_measurement', time());
+                $this->pipeline->session->set_session_var($this->pipeline->prefix . '_request_count', 1);
 
                 // tracking
 
             } else {
-                $time = $this->pipeline->session->get_session_var("{$this->pipeline->prefix}_start_time");
-                $remaining = (intval($this->pipeline->session->get_session_var("{$this->pipeline->prefix}_measurement")) + $this->pipeline->excess_measurement_window) - time();
+                $time = $this->pipeline->session->get_session_var($this->pipeline->prefix . '_start_time');
+                $remaining = (intval($this->pipeline->session->get_session_var($this->pipeline->prefix . '_measurement')) + $this->pipeline->excess_measurement_window) - time();
                 $elapsed = time() - $time;
-                $count = intval($this->pipeline->session->get_session_var("{$this->pipeline->prefix}_request_count"));
+                $count = intval($this->pipeline->session->get_session_var($this->pipeline->prefix . '_request_count'));
                 
                 $rate = 0;
                 $measurement_time = $this->pipeline->excess_measurement_window - $remaining;
@@ -90,7 +90,7 @@ class BottleTestSessionRequestRate extends BottleTestSessionBase {
                 } else {
                     $count = 1;
                 }
-                $this->pipeline->session->set_session_var("{$this->pipeline->prefix}_request_count", $count);
+                $this->pipeline->session->set_session_var($this->pipeline->prefix . '_request_count', $count);
             }
         }
         

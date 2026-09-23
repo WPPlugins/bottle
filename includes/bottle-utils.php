@@ -24,7 +24,7 @@ class BottleUtils {
     public static function count_increment( $key, $new_value, $expire ) {
         if ( wp_using_ext_object_cache() ) {
             // todo return $r; refactor
-            $r = wp_cache_incr( $key );
+            $r = wp_cache_incr( $key, 1, BOTTLE_PREFIX );
         } else {
             set_transient( $key, $new_value, $expire );
         }
@@ -32,12 +32,48 @@ class BottleUtils {
 
     /**
      * get will pull either from persistent object cache or transient
+     * todo: return a valid number
      */
     public static function count_get( $key ) {
+        return self::data_get( $key );
+    }
+
+    /**
+     * get will pull either from persistent object cache or transient
+     * todo: return a valid time
+     */
+    public static function time_get( $key ) {
+        return self::data_get( $key );
+    }
+
+    /**
+     * set will set either persistent object cache or transitent
+     * todo: validate value is a valid time
+     */
+    public static function time_set( $key, $value, $expire ) {
+        self::data_set( $key, $value, $expire );
+    }
+
+    /**
+     * get will pull either from persistent object cache or transient
+     */
+    public static function data_get( $key ) {
         if ( wp_using_ext_object_cache() ) {
-            return wp_cache_get( $key );
+            return wp_cache_get( $key, BOTTLE_PREFIX );
         } else {
             return get_transient( $key );
+        }
+    }
+
+    /**
+     * set will set either persistent object cache or transitent
+     * todo: validate value is an array
+     */
+    public static function data_set( $key, $value, $expire ) {
+        if ( wp_using_ext_object_cache() ) {
+            wp_cache_set( $key, $value, BOTTLE_PREFIX, $expire );
+        } else {
+            set_transient( $key, $value, $expire );
         }
     }
 
@@ -45,11 +81,7 @@ class BottleUtils {
      * reset will ignore the new value
      */
     public static function count_reset( $key, $new_value, $expire ) {
-        if ( wp_using_ext_object_cache() ) {
-            wp_cache_set( $key, 1, '', $expire ); // group is empty
-        } else {
-            set_transient( $key, 1, $expire );
-        }
+        self::data_set( $key, 1, $expire );
     }
 
 	public static function mem_convert($size)
@@ -87,9 +119,9 @@ class BottleUtils {
         $now = new DateTime('now');
         for ($i = 0; $i < $n; $i++) {
             $day = clone $now;
-            $day->modify("-{$i} days");
+            $day->modify('-' . $i . ' days');
             $daystr = $day->format('Ymd');
-            $path = $base . "/wordpress-bottle-{$daystr}.log";
+            $path = $base . '/wordpress-bottle-' . $daystr . '.log';
             if ( file_exists( $path ) ) {
                 array_push( $files, $path );
             }
@@ -101,7 +133,7 @@ class BottleUtils {
 		$now = new DateTime('now');
 		$nowstr = $now->format('Ymd');
         $base = self::get_log_base();
-		$path = $base . "/wordpress-bottle-{$nowstr}.log";
+		$path = $base . '/wordpress-bottle-' . $nowstr . '.log';
         return $path;
     }
 
@@ -109,17 +141,45 @@ class BottleUtils {
 		$now = new DateTime('now');
 		$nowstr = $now->format('Ymd');
         $base = self::get_log_base();
-		$path = $base . "/wordpress-bottle-bot-{$nowstr}.log";
+		$path = $base . '/wordpress-bottle-bot-' . $nowstr . '.log';
         return $path;
     }
 
     public static function get_request_tracking_log_file_path() {
         $base = self::get_log_base();
-		$path = $base . "/wordpress-bottle-tracking.log";
+		$path = $base . '/wordpress-bottle-tracking.log';
         return $path;
     }
 
+    // performance: eliminates using get_declared_classes function
+    // performance: dynamically include php only when needed
     public static function get_all_classes_of_type($type) {
+        switch ($type) {
+            case 'BottleTestExcludeBase':
+                require 'tests/exclude/test-exclude1IP.php';
+                require 'tests/exclude/test-exclude2URL.php';
+                require 'tests/exclude/test-excludeAuthenticated.php';
+                require 'tests/exclude/test-excludeInfrastructure.php';
+                return ['BottleTestExcludeIP', 'BottleTestExcludeURL', 'BottleTestExcludeAuthenticated', 'BottleTestExcludeInfrastructure'];
+                break;
+            case 'BottleTestSessionBase':
+                require 'tests/session/test-session0perIP.php';
+                require 'tests/session/test-session1requestRate.php';
+                require 'tests/session/test-session2overall.php';
+                return ['BottleTestSessionPerIP', 'BottleTestSessionRequestRate', 'BottleTestSessionOverall'];
+                break;
+            case 'BottleTestRequestPre404':
+                require 'tests/request/test-requestRatePerIP.php';
+                require 'tests/request/test-requestRatePerBot.php';
+                return ['BottleTestRequestPerBotRequestRate', 'BottleTestRequestPerIPRequestRate'];
+                break;
+            case 'BottleTestRequestPost404':
+                require 'tests/request/test-static404.php';
+                return ['BottleTestStatic404'];
+                break;
+        }
+        return [];
+        /*
         $children = [];
         foreach( get_declared_classes() as $class ) {
             if( is_subclass_of( $class, $type ) ) {
@@ -127,6 +187,7 @@ class BottleUtils {
             }
         }
         return $children;
+        */
     }
 
     public static function test_filesystem_direct() {

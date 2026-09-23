@@ -223,14 +223,26 @@ class BottleAdminUtils {
                                 
                                 // todo better way to distinguish that 404 isn't a version number
                                 $newinterval = $interval;
-                                // new regex disregards 404s
-                                //if ($interval !== '404s') {
-                                    // added \b word boundary to regex to support bots named with numbers such as mj12
-                                    // Mozilla/5.0 (compatible; MJ12bot/v1.4.8; http://mj12bot.com/)
-                                    $newinterval = preg_replace('/(?<!\(X|X1)(\d+|(\d?[a-z]?\d+)+)(\b|_|\.)/', '*', $interval);
-                                //}
+                                // added \b word boundary to regex to support bots named with numbers such as mj12
+                                // Mozilla/5.0 (compatible; MJ12bot/v1.4.8; http://mj12bot.com/)
+                                // only run the regex for bot log, not regular throttle log type
+                                if ( $type == 'bot' ) {
 
-                                //echo $interval . ' -> ' . $newinterval . ' count: ' . $value . '<br>';
+                                    $friendly = BottleBot::bot_friendly_name($newinterval);
+                                    $newinterval = preg_replace('/(?<!\(X|X1)(\d+|(\d?[a-z]?\d+)+)(\b|_|\.)/', '*', $newinterval);
+                                    if ( $friendly and $friendly !== $newinterval ) {
+                                        // named bot
+                                        $pos = strpos($newinterval, '::');
+                                        if ($pos) {
+                                            $verified = substr($newinterval, $pos);
+                                            // instead of using the full user agent as the search key,
+                                            // we instead collapse known bots so that we reduce the
+                                            // number of rows in the bot metrics heatmap
+                                            $newinterval = $friendly . $verified;
+                                        }
+                                    }
+                                }
+
                                 if ( ! array_key_exists($newinterval, $reprocess_intervals)) {
                                     $reprocess_intervals[$newinterval] = 0;
                                 }
@@ -801,7 +813,8 @@ class BottleAdminUtils {
             // IPv6 Reverse Lookup
             $uncompressed = implode('', unpack('H*hex', inet_pton($ip)));
             $reverseIp = '';
-            for ($i = strlen($uncompressed) - 1; $i >= 0; $i--) {
+            $strlen = strlen($uncompressed); // perf opt
+            for ($i = $strlen - 1; $i >= 0; $i--) {
                 $reverseIp .= $uncompressed[$i] . '.';
             }
             $reverseIp .= 'ip6.arpa';
@@ -815,7 +828,7 @@ class BottleAdminUtils {
         if (wp_using_ext_object_cache()) {
             // Check if the result is already cached
             $cache_key = 'bottle_reverse_dns_' . md5($reverseIp);
-            $cached_result = wp_cache_get($cache_key);
+            $cached_result = wp_cache_get($cache_key, BOTTLE_PREFIX);
             if ($cached_result !== false) {
                 BottleUtils::debug_log('Using cached reverse DNS result for ' . $ip . ': ' . implode(', ', array_column($cached_result, 'target')));
                 $records = $cached_result; // Use cached result for further processing
@@ -830,7 +843,7 @@ class BottleAdminUtils {
                     BottleUtils::debug_log('Performing reverse DNS lookup for ' . $ip . ': ' . $reverseIp);
                     $records = @dns_get_record($reverseIp, DNS_PTR);
                     if (wp_using_ext_object_cache() && $cache_key && $records) {
-                        wp_cache_set($cache_key, $records, '', MINUTE_IN_SECONDS * 5);
+                        wp_cache_set($cache_key, $records, BOTTLE_PREFIX, MINUTE_IN_SECONDS * 5);
                     }
                 }
 
@@ -964,13 +977,15 @@ class BottleAdminUtils {
                                 }
                             }
 
+                            $items[4] = htmlspecialchars($items[4]); // strip double quotes
+
                             $newitem = [
                                 'time'      => '<span style="white-space: nowrap;">' . $dt->format("Y-m-d H:i:s") . '</span>',
-                                'ip'        => "<span class=\"bottle-filter-link\" onClick=\"filter_stats('log', 'ip', '{$items[1]}');\">{$items[1]}</span>",
-                                'ua'        => "<span title=\"{$items[4]}\" class=\"bottle-filter-link\" onClick=\"filter_stats('log', 'ua', '{$items[4]}');\">{$ua}</span>",
+                                'ip'        => "<span class=\"bottle-filter-link\" onClick=\"bottle_filter_stats('log', 'ip', '{$items[1]}');\">{$items[1]}</span>",
+                                'ua'        => "<span title=\"{$items[4]}\" class=\"bottle-filter-link\" onClick=\"bottle_filter_stats('log', 'ua', '{$items[4]}');\">{$ua}</span>",
                                 'bot'       => $botstr . $friendly,
-                                'action'    => "<span class=\"bottle-filter-link\" onClick=\"filter_stats('log', 'action', '{$items[2]}');\">" . self::format_for_reason($items[2]) . "</span>",
-                                'path'      => "<span class=\"bottle-filter-link\" onClick=\"filter_stats('log', 'path', '{$items[3]}');\">{$items[3]}</span>",
+                                'action'    => "<span class=\"bottle-filter-link\" onClick=\"bottle_filter_stats('log', 'action', '{$items[2]}');\">" . self::format_for_reason($items[2]) . "</span>",
+                                'path'      => "<span class=\"bottle-filter-link\" onClick=\"bottle_filter_stats('log', 'path', '{$items[3]}');\">{$items[3]}</span>",
                             ];
                             break;
 

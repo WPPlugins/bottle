@@ -12,7 +12,7 @@ class BottleTestSessionOverall extends BottleTestSessionBase {
 
     public function should_run() : bool {
 
-		if ( $this->pipeline->overall_enabled and $this->pipeline->overall_uri_list ) {
+		if ( $this->pipeline->overall_enabled and !empty($this->pipeline->overall_uri_list) ) {
 
 			preg_match('/(' . $this->pipeline->overall_uri_list . ')/', $this->pipeline->req->path, $matches, PREG_OFFSET_CAPTURE);
 			if ( $matches ) {
@@ -37,8 +37,8 @@ class BottleTestSessionOverall extends BottleTestSessionBase {
             $this->result->result = BOTTLE_RESULT_OK;
             $this->result->run_status = BOTTLE_RUN_COMPLETE;
 
-            $overall_time = get_transient( "{$this->pipeline->prefix}_overall_requests_time" );
-            $overall_count = BottleUtils::count_get( "{$this->pipeline->prefix}_overall_requests_count" );
+            $overall_time = BottleUtils::time_get( $this->pipeline->prefix . '_overall_requests_time' );
+            $overall_count = BottleUtils::count_get( $this->pipeline->prefix . '_overall_requests_count' );
             // don't throttle for logged in users
             if ($overall_time and $overall_count and $overall_time + $this->pipeline->overall_measurement_window > time()) {
                 
@@ -55,13 +55,13 @@ class BottleTestSessionOverall extends BottleTestSessionBase {
                 }
                 $overall_count = intval($overall_count) + 1;
                 // tracking
-                BottleUtils::count_increment( "{$this->pipeline->prefix}_overall_requests_count", $overall_count, $this->pipeline->overall_measurement_window );
+                BottleUtils::count_increment( $this->pipeline->prefix . '_overall_requests_count', $overall_count, $this->pipeline->overall_measurement_window );
                 
             } else {
-                // reset to 1 when this transient expires
+                // reset to 1 when this measurement window expires
                 BottleUtils::debug_log('resetting throttle');
-                set_transient( "{$this->pipeline->prefix}_overall_requests_time", time(), $this->pipeline->overall_measurement_window );
-                BottleUtils::count_reset( "{$this->pipeline->prefix}_overall_requests_count", 1, $this->pipeline->overall_measurement_window );
+                BottleUtils::time_set( $this->pipeline->prefix . '_overall_requests_time', time(), $this->pipeline->overall_measurement_window );
+                BottleUtils::count_reset( $this->pipeline->prefix . '_overall_requests_count', 1, $this->pipeline->overall_measurement_window );
                 // tracking
             }
             

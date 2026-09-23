@@ -1,7 +1,11 @@
 <?php
 defined( 'ABSPATH' ) or die( 'Error' );
 
-require_once plugin_dir_path( __FILE__ ) . '../vendor/autoload.php';
+// perf opt
+//require_once plugin_dir_path( __FILE__ ) . '../vendor/autoload.php';
+require plugin_dir_path( __FILE__ ) . '../vendor/adhocore/jwt/src/JWTException.php';
+require plugin_dir_path( __FILE__ ) . '../vendor/adhocore/jwt/src/ValidatesJWT.php';
+require plugin_dir_path( __FILE__ ) . '../vendor/adhocore/jwt/src/JWT.php';
 
 use Ahc\Jwt\JWT;
 
@@ -23,7 +27,7 @@ class BottleSessionJWT {
     }
 
     public function instantiate_existing_session() {
-        $existing_token = (isset($_COOKIE["{$this->prefix}_token"])) ? sanitize_text_field(wp_unslash($_COOKIE["{$this->prefix}_token"])) : false;
+        $existing_token = (isset($_COOKIE[$this->prefix . '_token'])) ? sanitize_text_field(wp_unslash($_COOKIE[$this->prefix . '_token'])) : false;
         if ( $existing_token and $this->decode_jwt( $existing_token )) {
             return true;
         } else {
@@ -64,7 +68,7 @@ class BottleSessionJWT {
                 BottleUtils::debug_log( sprintf( '   %s => %s', $key, $val ) );
             }
             $token = $this->create_jwt();
-            setcookie("{$this->prefix}_token", $token, time() + 86400, "/"); // 86400 = 1 day
+            setcookie($this->prefix . '_token', $token, time() + 86400, "/"); // 86400 = 1 day
         } else {
             // if something started output before us, prevent improper output
             BottleUtils::debug_log('###### error persisting session: headers already sent ######');

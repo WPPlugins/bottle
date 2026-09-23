@@ -203,7 +203,7 @@ class BottleSettingsUI {
                 const bottle_string_path = `<?php esc_attr_e('Path', 'bottle') ?>`;
                 const bottle_string_ua = `<?php esc_attr_e('User Agent', 'bottle') ?>`;
 
-                const last_day_throttle_rate = <?php echo $last_day_throttle_rate ?>;
+                const last_day_throttle_rate = <?php echo esc_attr($last_day_throttle_rate) ?>;
 
                 const latest_rate_data_hours = [
                     <?php
@@ -255,15 +255,18 @@ class BottleSettingsUI {
                 };
 
                 const latest_rate_data = [ latest_rate_trace ];
-                var latest_rate_layout = {
+                const latest_rate_layout = {
                     margin: { t: 0, b: 35, l: 5, r: 5 },
                     height: 125,
                     showlegend: false,
                     yaxis: {
-                        showticklabels: false
+                        showticklabels: false,
+                        fixedrange: true,
                     },
                     xaxis: {
+                        fixedrange: true,
                     },
+                    hovermode: 'x unified',
                 };
 
                 const categories = [
@@ -404,9 +407,17 @@ class BottleSettingsUI {
 
                 const layout = {
                     margin: { t: 0 },
-                    xaxis:  {domain: [0.02, 0.94]},
-                    yaxis:  {domain: [0, <?php echo ($show_pow_chart !== false) ? '0.75' : '1.0' ?>], automargin: true, rangemode: 'tozero'},
-                    <?php if ($show_pow_chart !== false) { ?>yaxis2: {domain: [0.75, 1.0]},<?php } ?>
+                    xaxis:  {
+                        domain: [0.02, 0.94],
+                        fixedrange: true,
+                    },
+                    yaxis:  {
+                        domain: [0, <?php echo ($show_pow_chart !== false) ? '0.75' : '1.0' ?>], 
+                        automargin: true,
+                        rangemode: 'tozero',
+                        fixedrange: true,
+                    },
+                    <?php if ($show_pow_chart !== false) { ?>yaxis2: { domain: [0.75, 1.0], fixedrange: true, },<?php } ?>
                     height: (categories.length * 30) > 500 ? categories.length * 30 : 500,
                 }
                 const config = {
@@ -444,7 +455,20 @@ class BottleSettingsUI {
                 const bot_ticktext = [
                     <?php
                     foreach ($bot_uas as $cat => $count) {
-                        $new = BottleBot::bot_friendly_name($cat);
+                        $new = $cat;
+
+                        // get_stats_for_metrics was modified to collapse UAs of known bots
+                        // so we could reduce the number of bot metrics chart rows
+                        // thus friendly name may be passed through already, and if so,
+                        // no need to call it again. If so, we need to remove 
+                        // the trailing ::[un]verified bit.
+                        $pos = strpos($new, '::');
+                        if ($pos) {
+                            $new = substr($new, 0, $pos);
+                        } else {
+                            $new = BottleBot::bot_friendly_name($cat);
+                        }
+
                         $new = (strlen($new) > 30) ? substr($new,0,30) . '...' : $new;
                         if ( str_ends_with($cat, '::verified') ) {
                             echo "'<span style=\"color:blue\">" . esc_attr__('Verified', 'bottle') . ": " . esc_attr($new) . "</span>',";
@@ -512,13 +536,17 @@ class BottleSettingsUI {
 
                 const bot_layout = {
                     margin: { t: 0 },
-                    xaxis: {domain: [0.1, 0.94]},
+                    xaxis: {
+                        domain: [0.1, 0.94],
+                        fixedrange: true,
+                    },
                     yaxis: {
                         automargin: true, 
                         domain: [0, 1.0],
                         ticktext: bot_ticktext,
                         tickmode: 'array',
                         tickvals: bot_categories,
+                        fixedrange: true,
                     },
                     height: (bot_categories.length * 30) > 500 ? bot_categories.length * 30 : 500,
                 }
@@ -610,6 +638,35 @@ class BottleSettingsUI {
                     </div>
 
                     <div class="bottle-settings-box">
+                        <?php esc_html_e('Must-Use Plugin Status:', 'bottle') ?>
+                        <?php
+                        if ( defined('BOTTLE_PIPELINE_LOADED') ) { ?>
+                            <span style="color: green;">
+                                <?php esc_html_e('Loaded', 'bottle') ?>
+                            </span>
+                            <?php
+                        } else {
+                            ?>
+                            <span style="color: red;">
+                                <?php esc_html_e('Not Loaded', 'bottle'); ?>
+                            </span>
+                            <br />
+                            <?php esc_html_e('Important: Bottle is not installed properly. The Bottle Must-Use Plugin is not running.', 'bottle'); ?>
+                            <br />
+                            <?php
+                            if ( ! file_exists( WPMU_PLUGIN_DIR ) ) {
+                                esc_html_e('The Must-Use plugin directory does not exist: ', 'bottle');    
+                                echo '<code>' . esc_html(WPMU_PLUGIN_DIR) . '</code><br>';
+                            }
+                            if ( ! file_exists( WPMU_PLUGIN_DIR . '/__bottle-mu.php' ) ) {
+                                esc_html_e('The Bottle Must-Use plugin file does not exist: ', 'bottle');    
+                                echo '<code>' . esc_html(WPMU_PLUGIN_DIR) . '/__bottle-mu.php' . '</code><br>';
+                            }
+                        }
+                        ?>
+                    </div>
+
+                    <div class="bottle-settings-box">
                         <?php esc_html_e('Object Cache:', 'bottle') ?>
                         <?php if ( $object_cache_enabled ) { ?>
                             <span style="color: green;">
@@ -634,7 +691,7 @@ class BottleSettingsUI {
                             $cron->cron_activation();
                             ?>
                             <span style="color: darkorange;">
-                            <?php esc_html_e('Bottle cron is not running. Attempting to re-enable it.', 'bottle') ?>
+                                <?php esc_html_e('Bottle cron is not running. Attempting to re-enable it.', 'bottle') ?>
                             </span>
                             <?php
                         }

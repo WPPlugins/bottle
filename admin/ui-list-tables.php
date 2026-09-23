@@ -218,7 +218,7 @@ class Bottle_Paths_List extends Bottle_List {
         foreach ( $path_counts as $path => $count ) {
             $items[] = [
                 'count'     => $count,
-                'path'      => "<span class=\"bottle-filter-link\" onClick=\"filter_stats('paths', 'path', '{$path}');\">{$path}</span>",
+                'path'      => "<span class=\"bottle-filter-link\" onClick=\"bottle_filter_stats('paths', 'path', '{$path}');\">{$path}</span>",
             ];
         }
         return $items;
@@ -258,7 +258,7 @@ class Bottle_IPs_List extends Bottle_List {
         foreach ( $ip_counts as $ip => $count ) {
             $items[] = [
                 'count'     => $count,
-                'ip'        => "<span class=\"bottle-filter-link\" onClick=\"filter_stats('ips', 'ip', '{$ip}');\">{$ip}</span>",
+                'ip'        => "<span class=\"bottle-filter-link\" onClick=\"bottle_filter_stats('ips', 'ip', '{$ip}');\">{$ip}</span>",
             ];
         }
         return $items;
@@ -316,10 +316,12 @@ class Bottle_UAs_List extends Bottle_List {
                     $friendly = ' (' . $friendly . ')';
                 }
             }
+
+            $ua = htmlspecialchars($ua); // strip double quotes
             
             $items[] = [
                 'count'     => $count, 
-                'ua'        => "<span class=\"bottle-filter-link\" onClick=\"filter_stats('uas', 'ua', '{$ua}');\">{$ua}</span>",
+                'ua'        => "<span class=\"bottle-filter-link\" onClick=\"bottle_filter_stats('uas', 'ua', '{$ua}');\">{$ua}</span>",
                 'bot'       => ($bot) ? 'Bot' . $friendly : '',
             ];
         }

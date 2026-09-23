@@ -23,11 +23,11 @@ class BottleTestExcludeURL extends BottleTestExcludeBase {
         if ( $this->should_run() ) {
 			$regex = [];
 			// url starts with
-			if ( $this->pipeline->exclude_uri_list ) {
+			if ( !empty($this->pipeline->exclude_uri_list) ) {
 				array_push($regex, '^\/(' . $this->pipeline->exclude_uri_list . ')');
 			}
 			// url contains
-			if ( $this->pipeline->exclude_uri_list_contains ) {
+			if ( !empty($this->pipeline->exclude_uri_list_contains) ) {
 				array_push($regex, '(' . $this->pipeline->exclude_uri_list_contains . ')');
 			}
 			if (sizeof($regex) > 0) {

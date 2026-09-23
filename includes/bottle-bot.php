@@ -184,9 +184,9 @@ class BottleBot {
         'oai-searchbot'                 => 'OpenAI SearchBot',
 
         // claude
-        'claudebot'                     => 'ClaudeBot',                         // https://platform.claude.com/docs/en/api/ip-addresses
         'claude-user'                   => 'Claude User',
         'claude-searchbot'              => 'Claude SearchBot',
+        'claudebot'                     => 'ClaudeBot',                         // https://platform.claude.com/docs/en/api/ip-addresses
 
         'cms-checker'                   => 'CMS Checker',
         'cortex-xpanse'                 => 'Cortex Xpanse',
@@ -262,9 +262,11 @@ class BottleBot {
         'httpclient'                    => 'HTTP Client',
 
         // known malicious bots
-        'libredtail-http'               => '',
-        'opendirme-credhunt'            => '',
-        'rootevidence'                  => '',
+        'crusader-worker'               => '',                                  // https://crusaderproxy.com/
+        'feroxbuster'                   => '',                                  // https://github.com/epi052/feroxbuster
+        'libredtail-http'               => '',                                  // https://github.com/libredtail/libredtail-http
+        'opendirme-credhunt'            => '',                                  // https://github.com/opendirme/credhunt
+        'rootevidence'                  => '',                                  // https://github.com/rootevidence/rootevidence
 
         // infrastructure bots that we want to exclude from processing
         'pingdom'                       => 'Pingdom',
@@ -319,7 +321,7 @@ class BottleBot {
     public static function bot_friendly_name( $ua_string ) {
 
         foreach ( self::$bots_list as $string => $identity ) {
-            preg_match( "/{$string}/i", $ua_string, $matches );
+            preg_match( '/' . $string . '/i', $ua_string, $matches );
 
             if ( $matches ) {
                 if ( $identity !== '' ) {
@@ -330,9 +332,9 @@ class BottleBot {
                 } else {
                     // if the token we made for the bot happens to match exactly to its reported UA, no sense displaying both
                     if ( $string == $ua_string ) {
-                        return "Generic ($string)";
+                        return 'Generic (' . $string . ')';
                     } else {
-                        return "Generic ($string: $ua_string)";
+                        return 'Generic (' . $string . ': ' . $ua_string . ')';
                     }
                 }
             }

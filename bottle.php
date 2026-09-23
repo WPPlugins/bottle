@@ -4,7 +4,7 @@
  * Plugin Name:       Bottle
  * Plugin URI:        https://www.tecture.com
  * Description:       A simple bot throttling plugin
- * Version:           0.4.2
+ * Version:           0.4.3
  * Author:            benrowland
  * Author URI:        https://www.tecture.com
  * License:           GPLv3 or later
@@ -19,10 +19,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die;
 }
 
-define('BOTTLE_VERSION', '0.4.2');
+define('BOTTLE_VERSION', '0.4.3');
 define('BOTTLE_PLUGIN_FILE', __FILE__);
 define('BOTTLE_PLUGIN_ABSPATH', dirname( BOTTLE_PLUGIN_FILE ));
 define('BOTTLE_PLUGIN_BASE', plugin_basename( BOTTLE_PLUGIN_FILE ));
+
+// this only happens if mu plugin is not in place and thus bottle-pipeline doesn't load first
+defined( 'BOTTLE_PREFIX' ) or define( 'BOTTLE_PREFIX', 'bottle' );
 
 require_once plugin_dir_path( __FILE__ ) . 'includes/bottle-utils.php'; // also included via mu-plugin
 require plugin_dir_path( __FILE__ ) . 'admin/class-settings.php';
@@ -41,6 +44,8 @@ if ( is_admin() ) {
 
 class Bottle {
     public function __construct() {
+
+		wp_cache_add_global_groups( BOTTLE_PREFIX );
 
         register_activation_hook( __FILE__, 		[ $this, 'activate'] );
         register_deactivation_hook( __FILE__, 		[ $this, 'deactivate'] );
@@ -114,34 +119,44 @@ class Bottle {
     }
 
 	// https://wordpress.org/support/topic/perform-action-after-plugin-update-using-updated-plugin/
+	// this function is hooked on plugins_loaded so runs for every request. Refactored so it won't pull from db.
 	public function update_runner() {
-		$installed_plugin_version = BOTTLE_VERSION;
-		$last_plugin_version = get_option('bottle_plugin_version');
+
+		$has_settings_file = false;
+
+		// code version. We can be confident this is defined so no defined check.
+		$code_version = BOTTLE_VERSION;
+
+		// refactored so we don't pull from the db
+		//$last_plugin_version = get_option('bottle_plugin_version');
+		$settings_file_version = false;
 
 		// If we lose the bottle settings, attempt to restore them
-		if ( ! defined('BOTTLE_INSTALL')) {
-			$last_plugin_version = '0';
-		}		
+		if ( defined('BOTTLE_INSTALL')) {
+			$has_settings_file = true;
+			$settings_file_version = defined('BOTTLE_SETTINGS_VERSION') ? BOTTLE_SETTINGS_VERSION : false;
+		}
 
-		// compare version if we are not in development-mode.
+		// if we lose the settings file, or if code version and settings file version don't match
+		// then write the settings file.
 		if (
-				(
-					( function_exists( 'wp_is_development_mode' ) and false === wp_is_development_mode( 'plugin' ) )
-					or ! function_exists( 'wp_is_development_mode' )
-				)
-				and version_compare( $installed_plugin_version, $last_plugin_version, '>' )
-			) {
+			! $has_settings_file
+			or
+			version_compare( $code_version, $settings_file_version, '>' )
+		) {
 			
-				if ( $this->update_settings_file() ) {
+			if ( $this->update_settings_file() ) {
 
-					BottleUtils::debug_log('update runner ' . $last_plugin_version . ' -> ' . $installed_plugin_version );
+				BottleUtils::debug_log('update runner ' . $settings_file_version . ' -> ' . $code_version );
 
-					// save new plugin-version in DB.
-					// adding false to prevent autoload, which possibly fixes options caching problem
-					update_option( 'bottle_plugin_version', $installed_plugin_version, false ); // don't allow autoload
-				}
-
+				// save new plugin-version in DB.
+				// adding false to prevent autoload, which possibly fixes options caching problem
+				update_option( 'bottle_plugin_version', $code_version, false ); // don't allow autoload
+				
+				// build IP list only if settings update works so this won't happen
+				// for every request if there is a settings file write error.
 				BottleAdminUtils::build_ip_lists();
+			}
 		}
 	}
 

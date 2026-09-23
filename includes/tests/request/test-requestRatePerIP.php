@@ -38,8 +38,8 @@ class BottleTestRequestPerIPRequestRate extends BottleTestRequestPre404 {
             $remaining = 0;
             $elapsed = 0;
 
-            $count = BottleUtils::count_get( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->req->ip}" );
-            $start = get_transient( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->req->ip}_measurement" );
+            $count = BottleUtils::count_get( $this->pipeline->prefix . '_ip_rate_' . $this->pipeline->req->ip );
+            $start = BottleUtils::time_get( $this->pipeline->prefix . '_ip_rate_' . $this->pipeline->req->ip . '_measurement' );
 
             $remaining = (intval($start) + $this->pipeline->rate_per_ip_measurement_window) - time();
 
@@ -47,7 +47,7 @@ class BottleTestRequestPerIPRequestRate extends BottleTestRequestPre404 {
             if ($count and $remaining > 0) {
 
                 $count = intval($count) + 1;				
-                BottleUtils::count_increment( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->req->ip}", $count, $this->pipeline->rate_per_ip_measurement_window );
+                BottleUtils::count_increment( $this->pipeline->prefix . '_ip_rate_' . $this->pipeline->req->ip, $count, $this->pipeline->rate_per_ip_measurement_window );
 
                 // perform rate measurement calculation                
                 $elapsed = time() - $time;
@@ -79,8 +79,8 @@ class BottleTestRequestPerIPRequestRate extends BottleTestRequestPre404 {
             } else {
                 // start
                 $count = 1;
-                BottleUtils::count_reset( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->req->ip}", $count, $this->pipeline->rate_per_ip_measurement_window );
-                set_transient( "{$this->pipeline->prefix}_ip_rate_{$this->pipeline->req->ip}_measurement", time(), $this->pipeline->rate_per_ip_measurement_window );
+                BottleUtils::count_reset( $this->pipeline->prefix . '_ip_rate_' . $this->pipeline->req->ip, $count, $this->pipeline->rate_per_ip_measurement_window );
+                BottleUtils::time_set( $this->pipeline->prefix . '_ip_rate_' . $this->pipeline->req->ip . '_measurement', time(), $this->pipeline->rate_per_ip_measurement_window );
             }
 
         }

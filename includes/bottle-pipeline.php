@@ -11,35 +11,24 @@
  */
 defined( 'ABSPATH' ) or die( 'Error' );
 defined( 'BOTTLE_POW_DIFFICULTY' ) or define( 'BOTTLE_POW_DIFFICULTY', 5 ); // look for a hash with '00000----'
+define( 'BOTTLE_PIPELINE_LOADED', true );
+define( 'BOTTLE_PREFIX', 'bottle' );
 
 require 'bottle-session-jwt.php';
 require 'bottle-utils.php';
 require_once 'bottle-bot.php';
 
-if (file_exists(BottleUtils::get_settings_path() . '/bottle_settings.php')) {
-	include_once BottleUtils::get_settings_path() . '/bottle_settings.php';
+$bottle_settings_path = BottleUtils::get_settings_path();
+if (file_exists( $bottle_settings_path . '/bottle_settings.php')) {
+	include_once $bottle_settings_path . '/bottle_settings.php';
 }
 
 if ( ! defined('BOTTLE_INSTALL')) {
     return false;
 }
 
-require 'bottle-pow.php';
-
+// tests are defined in BottleUtils::get_all_classes_of_type and dynamically included as needed
 require 'tests/test-base.php';
-
-require 'tests/exclude/test-exclude1IP.php';
-require 'tests/exclude/test-exclude2URL.php';
-require 'tests/exclude/test-excludeAuthenticated.php';
-require 'tests/exclude/test-excludeInfrastructure.php';
-
-require 'tests/session/test-session0perIP.php';
-require 'tests/session/test-session1requestRate.php';
-require 'tests/session/test-session2overall.php';
-
-require 'tests/request/test-static404.php';
-require 'tests/request/test-requestRatePerIP.php';
-require 'tests/request/test-requestRatePerBot.php';
 
 // initialize basic information about the request: ip address, path, bot, etc.
 $bottle_request = new BottleRequest();
@@ -265,6 +254,7 @@ class BottlePipeline {
 			  $this->pow_session_timeout and 	// ...and timeout is configured
 			! $this->skip_session_tests 		// skip PoW when we need to skip session-based tests, such as for wp-login.php postpass action
 		) {
+			require 'bottle-pow.php';
 			preg_match('/^\/(bottle-debug-pow)(.*)/', $this->req->path, $matches, PREG_OFFSET_CAPTURE);
 			if ( $matches ) {
 				BottleUtils::debug_log('debug screen');
@@ -336,7 +326,7 @@ class BottlePipeline {
 		
 		$this->session_id = $session_id;
 		$this->session = $session;
-		$this->session->set_session_var("{$this->prefix}_start_time", time());
+		$this->session->set_session_var($this->prefix . '_start_time', time());
 
 		return;
 	}
@@ -597,7 +587,7 @@ class BottlePipeline {
 
 		// idea: track avg load time and if it increases, or exceeds a certain reasonable threshold, throttle
 
-		BottleUtils::debug_log( 'finished ' . floor(floatval(microtime(true) - $this->start) * 1000) . ' ms ' . BottleUtils::mem_convert(memory_get_usage() - $this->start_memory) );
+		BottleUtils::debug_log( 'finished ' . number_format(floatval(microtime(true) - $this->start) * 1000, 4) . ' ms ' . BottleUtils::mem_convert(memory_get_usage() - $this->start_memory) );
 		
 		BottleUtils::debug_log( '--------------------------------------' );
 	}

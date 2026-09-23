@@ -46,8 +46,8 @@ class BottleTestRequestPerBotRequestRate extends BottleTestRequestPre404 {
                 $remaining = 0;
                 $elapsed = 0;
 
-                $count = BottleUtils::count_get( "{$this->pipeline->prefix}_bot_rate_{$this->pipeline->req->agent_token}" );
-                $start = get_transient( "{$this->pipeline->prefix}_bot_rate_{$this->pipeline->req->agent_token}_measurement" );
+                $count = BottleUtils::count_get( $this->pipeline->prefix . '_bot_rate_' . $this->pipeline->req->agent_token );
+                $start = BottleUtils::time_get( $this->pipeline->prefix . '_bot_rate_' . $this->pipeline->req->agent_token . '_measurement' );
 
                 $remaining = (intval($start) + $this->pipeline->rate_per_bot_measurement_window) - time();
 
@@ -55,7 +55,7 @@ class BottleTestRequestPerBotRequestRate extends BottleTestRequestPre404 {
                 if ($count and $remaining > 0) {
 
                     $count = intval($count) + 1;				
-                    BottleUtils::count_increment( "{$this->pipeline->prefix}_bot_rate_{$this->pipeline->req->agent_token}", $count, $this->pipeline->rate_per_bot_measurement_window );
+                    BottleUtils::count_increment( $this->pipeline->prefix . '_bot_rate_' . $this->pipeline->req->agent_token, $count, $this->pipeline->rate_per_bot_measurement_window );
 
                     // perform rate measurement calculation                
                     $elapsed = time() - $time;
@@ -88,14 +88,14 @@ class BottleTestRequestPerBotRequestRate extends BottleTestRequestPre404 {
                         $this->result->uri = $this->pipeline->req->path;
 
                     } else {
-                        BottleUtils::debug_log( "measuring bot {$this->pipeline->req->agent_token} requests $count rate $rate / $excess_rate over $measurement_time with $remaining remaining" );
+                        BottleUtils::debug_log( 'measuring bot ' . $this->pipeline->req->agent_token . ' requests ' . $count . ' rate ' . $rate . ' / ' . $excess_rate . ' over ' . $measurement_time . ' with ' . $remaining . ' remaining' );
                     }
         
                 } else {
                     // start
                     $count = 1;
-                    BottleUtils::count_reset( "{$this->pipeline->prefix}_bot_rate_{$this->pipeline->req->agent_token}", $count, $this->pipeline->rate_per_bot_measurement_window );
-                    set_transient( "{$this->pipeline->prefix}_bot_rate_{$this->pipeline->req->agent_token}_measurement", time(), $this->pipeline->rate_per_bot_measurement_window );
+                    BottleUtils::count_reset( $this->pipeline->prefix . '_bot_rate_' . $this->pipeline->req->agent_token, $count, $this->pipeline->rate_per_bot_measurement_window );
+                    BottleUtils::time_set( $this->pipeline->prefix . '_bot_rate_' . $this->pipeline->req->agent_token . '_measurement', time(), $this->pipeline->rate_per_bot_measurement_window );
                 }
             } else {
                 // not ideantified as a bot, so it's a skip

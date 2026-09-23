@@ -38,7 +38,7 @@ class BottleTestStatic404 extends BottleTestRequestPost404 {
 
                 $count404 = false;
                 // either we count all 404s, or only those that match our specified 404s list
-                if ( $this->pipeline->notfound_uri_list ) {
+                if ( !empty($this->pipeline->notfound_uri_list) ) {
                     preg_match('/(.*)(' . $this->pipeline->notfound_uri_list . ')(.*)/', $this->pipeline->req->path, $matches, PREG_OFFSET_CAPTURE);
                     if ($matches) {
                         // count it
@@ -54,11 +54,11 @@ class BottleTestStatic404 extends BottleTestRequestPost404 {
                     
                     BottleUtils::debug_log( 'counting this 404');
 
-                    $obj = BottleUtils::count_get( "{$this->pipeline->prefix}_ip_404_{$this->pipeline->req->ip}" );
+                    $obj = BottleUtils::count_get( $this->pipeline->prefix . '_ip_404_' . $this->pipeline->req->ip );
                     if ($obj) {
 
-                        $obj = intval($obj) + 1;				
-                        BottleUtils::count_increment( "{$this->pipeline->prefix}_ip_404_{$this->pipeline->req->ip}", $obj, $this->pipeline->notfound_measurement_window );
+                        $obj = intval($obj) + 1;
+                        BottleUtils::count_increment( $this->pipeline->prefix . '_ip_404_' . $this->pipeline->req->ip, $obj, $this->pipeline->notfound_measurement_window );
 
                         if (intval($obj) > $this->pipeline->notfound_per_ip) {
                             
@@ -89,7 +89,7 @@ class BottleTestStatic404 extends BottleTestRequestPost404 {
                     } else {
                         // start
                         $obj = 1;
-                        BottleUtils::count_reset( "{$this->pipeline->prefix}_ip_404_{$this->pipeline->req->ip}", $obj, $this->pipeline->notfound_measurement_window );
+                        BottleUtils::count_reset( $this->pipeline->prefix . '_ip_404_' . $this->pipeline->req->ip, $obj, $this->pipeline->notfound_measurement_window );
                     }
                 } else {
                     BottleUtils::debug_log( 'ignoring this 404');

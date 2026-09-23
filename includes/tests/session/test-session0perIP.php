@@ -29,7 +29,7 @@ class BottleTestSessionPerIP extends BottleTestSessionBase {
             $this->result->result = BOTTLE_RESULT_OK;
             $this->result->run_status = BOTTLE_RUN_COMPLETE;
 
-            $obj = get_transient( "{$this->pipeline->prefix}_session_ips_{$this->pipeline->req->ip}" );
+            $obj = BottleUtils::data_get( $this->pipeline->prefix . '_session_ips_' . $this->pipeline->req->ip );
             
             if ($obj and isset($obj['time']) and $obj['time'] + $this->pipeline->session_measurement_window > time()) {
                 $ids = $obj['ids'];
@@ -38,7 +38,7 @@ class BottleTestSessionPerIP extends BottleTestSessionBase {
                     array_push($ids, $this->pipeline->session_id);
                     $obj['ids'] = $ids;
                     BottleUtils::debug_log('adding session ip');
-                    set_transient( "{$this->pipeline->prefix}_session_ips_{$this->pipeline->req->ip}", $obj, $this->pipeline->session_measurement_window );
+                    BottleUtils::data_set( $this->pipeline->prefix . '_session_ips_' . $this->pipeline->req->ip, $obj, $this->pipeline->session_measurement_window );
                 }
 
                 $session_count = sizeof($obj['ids']);
@@ -54,7 +54,7 @@ class BottleTestSessionPerIP extends BottleTestSessionBase {
                     $this->result->uri = $this->pipeline->req->path;
                     
                     // todo internationalize
-                    $this->result->message = "{$session_count} sessions counted for IP {$this->pipeline->req->ip}";
+                    $this->result->message = $session_count . ' sessions counted for IP ' . $this->pipeline->req->ip;
                 } else {
                     // tracking
                 }
@@ -75,7 +75,7 @@ class BottleTestSessionPerIP extends BottleTestSessionBase {
                     'time' => time(),
                     'ids' => [$this->pipeline->session_id],
                 ];
-                set_transient( "{$this->pipeline->prefix}_session_ips_{$this->pipeline->req->ip}", $obj, $this->pipeline->session_measurement_window );
+                BottleUtils::data_set( $this->pipeline->prefix . '_session_ips_' . $this->pipeline->req->ip, $obj, $this->pipeline->session_measurement_window );
             }
 
         }

@@ -215,6 +215,7 @@ class BottleSettings {
             }
             
             $str .= "define('BOTTLE_INSTALL', true);" . PHP_EOL;
+            $str .= "define('BOTTLE_SETTINGS_VERSION', '" . BOTTLE_VERSION . "');" . PHP_EOL;
 
             // one-shot exclusive write of php settings file
             if ( ! @file_put_contents($upload_base . '/bottle_settings.php', $str, LOCK_EX) ) {

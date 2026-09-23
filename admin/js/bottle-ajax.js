@@ -4,20 +4,23 @@ jQuery( document ).ready(function() {
     // if tab in in url hash, pre-select it
     let tab = (window.location.hash) ? window.location.hash.substring(1) : false;
     if ( tab !== false ) {
-        set_tab( tab );
+        bottle_set_tab( tab );
     }
 
     // start refreshing data
-    set_refresh();
+    bottle_set_refresh();
 
     // establish latest throttle chart on status tab
-    if (typeof latest_rate_data_hours !== 'undefined') {
-        Plotly.newPlot('bottle-latest-rate', latest_rate_data, latest_rate_layout, config);
+    bottle_plot_latest_rate();
+
+    // establish metrics
+    if ( tab == 'metrics' ) {
+        bottle_plot_metrics();
     }
 
     // set up tab clicks
     jQuery('.bottle-tabs__pills > .bottle-btn').click(function() { 
-        refresh_log(); set_refresh();
+        bottle_refresh_log(); bottle_set_refresh();
         let tab = jQuery('.bottle-btn.active').attr('data-id');
         if (history.pushState) {
             history.pushState({tab: tab}, null, '#' + tab);
@@ -25,11 +28,11 @@ jQuery( document ).ready(function() {
 
         // hack to make sure plotly is correct size when we flip back to status tab
         if ( tab == 'status' ) {
-            Plotly.newPlot('bottle-latest-rate', latest_rate_data, latest_rate_layout, config);
+            bottle_plot_latest_rate();
         }
 
         // apply ajax paging to data table links on tab
-        set_paging( tab );
+        bottle_set_paging( tab );
     });
 
     return false;
@@ -38,10 +41,10 @@ jQuery( document ).ready(function() {
 window.addEventListener("popstate", (event) => {
     // select one from history
     let tab = (event.state.tab) ? event.state.tab : 'status';
-    set_tab( tab );
+    bottle_set_tab( tab );
 });
 
-function set_tab( tab ) {
+function bottle_set_tab( tab ) {
     // clear tabs and panels
     jQuery('.bottle-tabs__panels > div').removeClass('active');
     jQuery('.bottle-tabs__pills > .bottle-btn').removeClass('active');
@@ -49,30 +52,45 @@ function set_tab( tab ) {
     jQuery('.bottle-tabs__pills > .bottle-btn[data-id="' + tab + '"').addClass('active');
     jQuery('.bottle-tabs__panels > div#' + tab).addClass('active');
 
-    set_paging( tab );
+    bottle_set_paging( tab );
 }
 
-function set_paging ( tab ) {
+function bottle_set_paging ( tab ) {
 
     // override pagination links with ajax events
     jQuery('#' + tab + ' .tablenav-pages .pagination-links a').each( function() {
         jQuery(this).click( function() {
             var paged = new URL(this.href).searchParams.get('paged');
-            do_ajax( tab, paged );
+            bottle_do_ajax( tab, paged );
             return false;
         })
     });
 }
 
-function set_refresh() {
+function bottle_set_refresh() {
     if (bottleIntervalId) {
         clearInterval(bottleIntervalId);
     }
-    bottleIntervalId = setInterval(refresh_log, 10000);
+    bottleIntervalId = setInterval(bottle_refresh_log, 10000);
+}
+
+function bottle_plot_metrics() {
+    if (typeof heatdata !== 'undefined') {
+        Plotly.newPlot('bottle-heatmap', heatdata, layout, config);
+    }
+    if (typeof bot_heatdata !== 'undefined') {
+        Plotly.newPlot('bottle-bot-heatmap', bot_heatdata, bot_layout, bot_config);
+    }
+}
+
+function bottle_plot_latest_rate() {
+    if ( typeof latest_rate_data !== 'undefined' ) {
+        Plotly.newPlot('bottle-latest-rate', latest_rate_data, latest_rate_layout, config);
+    }
 }
 
 // get stats for status and settings tabs via ajax
-function do_stats( tab ) {
+function bottle_do_stats( tab ) {
     const elem = jQuery('#bottle-stats');
     if ( ! elem ) {
         return;
@@ -123,7 +141,7 @@ function do_stats( tab ) {
 }
 
 // get filtered throttle log data and display in modal
-function filter_stats(tab, type, filter) {
+function bottle_filter_stats(tab, type, filter) {
     const elem = jQuery('#bottle-stats');
     if ( ! elem ) {
         return;
@@ -177,7 +195,7 @@ function filter_stats(tab, type, filter) {
 }
 
 // ajax data table with pagination
-function do_ajax(tab, page = 1) {
+function bottle_do_ajax(tab, page = 1) {
     const nonce = jQuery('#bottle-nonce').val();
     jQuery('#bottle-' + tab + '-spinner').show();
     jQuery.ajax({
@@ -200,7 +218,7 @@ function do_ajax(tab, page = 1) {
                     jQuery('#' + tab + ' .tablenav.bottom .tablenav-pages').replaceWith( json.pagination.bottom );
 
                     // re-set the override of pagination anchor tags with ajax
-                    set_paging( tab );
+                    bottle_set_paging( tab );
                 }
             }
         }
@@ -209,7 +227,7 @@ function do_ajax(tab, page = 1) {
     });
 }
 // get stats for a given tab's data table via ajax
-function refresh_log() {
+function bottle_refresh_log() {
 
     let tab = jQuery('.bottle-btn.active').attr('data-id');
     
@@ -227,33 +245,28 @@ function refresh_log() {
 
     switch (tab) {
         case 'settings':
-            do_stats(tab);
+            bottle_do_stats(tab);
             break;
         case 'status':
-            do_stats(tab);
+            bottle_do_stats(tab);
             break;
         case 'log':
-            do_ajax('log');
+            bottle_do_ajax('log');
             break;
         case 'requests':
-            do_ajax('requests');
+            bottle_do_ajax('requests');
             break;
         case 'paths':
-            do_ajax('paths');
+            bottle_do_ajax('paths');
             break;
         case 'ips':
-            do_ajax('ips');
+            bottle_do_ajax('ips');
             break;
         case 'uas':
-            do_ajax('uas');
+            bottle_do_ajax('uas');
             break;
         case 'metrics':
-            if (typeof heatdata !== 'undefined') {
-                Plotly.newPlot('bottle-heatmap', heatdata, layout, config);
-            }
-            if (typeof bot_heatdata !== 'undefined') {
-                Plotly.newPlot('bottle-bot-heatmap', bot_heatdata, bot_layout, bot_config);
-            }
+            bottle_plot_metrics();
             break;
 
     }

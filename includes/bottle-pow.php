@@ -15,7 +15,7 @@ class BottlePow {
     }
 
     private function get_pow_key() {
-        $key = "{$this->prefix}_pow";
+        $key = $this->prefix . '_pow';
         return $key;
     }
 
@@ -27,8 +27,8 @@ class BottlePow {
     }
 
     public function try_to_reset_pow_data() {
-        $time = $this->pipeline->session->get_session_var("{$this->prefix}_pow_time");
-        $data = $this->pipeline->session->get_session_var("{$this->prefix}_pow_data");
+        $time = $this->pipeline->session->get_session_var($this->prefix . '_pow_time');
+        $data = $this->pipeline->session->get_session_var($this->prefix . '_pow_data');
         
         if ( ! $data ) {
             $data = $this->set_pow_data();
@@ -42,12 +42,12 @@ class BottlePow {
 
     private function verify_pow_from_session() {
         // short-circuit to avoid running the hash again
-        if ( $this->pipeline->session->get_session_var("{$this->prefix}_pow_verified") ) {
+        if ( $this->pipeline->session->get_session_var($this->prefix . '_pow_verified') ) {
 
-            $time = $this->pipeline->session->get_session_var("{$this->prefix}_pow_verified");
+            $time = $this->pipeline->session->get_session_var($this->prefix . '_pow_verified');
             if ( $time and $time + BOTTLE_POW_SESSION_TIMEOUT < time() ) {
                 // time to reset
-                $this->pipeline->session->unset_session_var("{$this->prefix}_pow_verified");
+                $this->pipeline->session->unset_session_var($this->prefix . '_pow_verified');
                 BottleUtils::debug_log('pow verification expired');
             } else {
                 BottleUtils::debug_log('pow verification still good');
@@ -75,7 +75,7 @@ class BottlePow {
                 return false;
             }
             list($hash, $nonce, $elapsed) = $arr;
-            $data = $this->pipeline->session->get_session_var("{$this->prefix}_pow_data");
+            $data = $this->pipeline->session->get_session_var($this->prefix . '_pow_data');
 
             if ( $data and $nonce and $hash ) {
                 $str = $data . $nonce;
@@ -94,7 +94,7 @@ class BottlePow {
 
                 // make sure the client-computed hash matches ours
                 if ( $test == $hash ) {
-                    $this->pipeline->session->set_session_var("{$this->prefix}_pow_verified", time());
+                    $this->pipeline->session->set_session_var($this->prefix . '_pow_verified', time());
                     $this->pipeline->record_pow( 'Solved', false ); // throttle:false
                     BottleUtils::debug_log('pow verified for ip: ' . $this->pipeline->req->ip . ' elapsed: ' . $elapsed . ' ms');
                     // all other logging occurs in the pipeline
@@ -113,8 +113,8 @@ class BottlePow {
 
     public function set_pow_data() {
         $data = BottleUtils::get_random_string( BOTTLE_POW_DATA_LENGTH );
-        $this->pipeline->session->set_session_var("{$this->prefix}_pow_data", $data);
-        $this->pipeline->session->set_session_var("{$this->prefix}_pow_time", time());
+        $this->pipeline->session->set_session_var($this->prefix . '_pow_data', $data);
+        $this->pipeline->session->set_session_var($this->prefix . '_pow_time', time());
         return $data;
     }
 
@@ -122,7 +122,7 @@ class BottlePow {
 
         nocache_headers();
 
-        $data = $this->pipeline->session->get_session_var("{$this->prefix}_pow_data");
+        $data = $this->pipeline->session->get_session_var($this->prefix . '_pow_data');
 
         ?>
 <!DOCTYPE html>

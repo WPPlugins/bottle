@@ -12,7 +12,7 @@ class BottleTestExcludeIP extends BottleTestExcludeBase {
 
     public function should_run() : bool {
         
-        if ( $this->pipeline->exclude_matching_enabled and $this->pipeline->exclude_ips_list ) {
+        if ( $this->pipeline->exclude_matching_enabled and !empty($this->pipeline->exclude_ips_list) ) {
             return parent::should_run();
         } else {
             $this->result->result = BOTTLE_RESULT_NOTRUN;
