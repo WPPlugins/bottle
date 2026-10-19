@@ -22,6 +22,7 @@ class BottleUtils {
      * since the object cache supports an increment function.
      */
     public static function count_increment( $key, $new_value, $expire ) {
+        $key = str_replace( ' ', '_', $key );
         if ( wp_using_ext_object_cache() ) {
             // todo return $r; refactor
             $r = wp_cache_incr( $key, 1, BOTTLE_PREFIX );
@@ -58,6 +59,7 @@ class BottleUtils {
      * get will pull either from persistent object cache or transient
      */
     public static function data_get( $key ) {
+        $key = str_replace( ' ', '_', $key );
         if ( wp_using_ext_object_cache() ) {
             return wp_cache_get( $key, BOTTLE_PREFIX );
         } else {
@@ -70,6 +72,7 @@ class BottleUtils {
      * todo: validate value is an array
      */
     public static function data_set( $key, $value, $expire ) {
+        $key = str_replace( ' ', '_', $key );
         if ( wp_using_ext_object_cache() ) {
             wp_cache_set( $key, $value, BOTTLE_PREFIX, $expire );
         } else {
@@ -588,10 +591,7 @@ class BottleRequest {
 		// Path
 		$this->url = home_url(array_key_exists('REQUEST_URI', $_SERVER) ? sanitize_url(wp_unslash($_SERVER['REQUEST_URI'])) : '');
 		$this->path = wp_parse_url( $this->url, PHP_URL_PATH );
-
 		$this->method = array_key_exists('REQUEST_METHOD', $_SERVER) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD'])) : '';
-
-		$this->path = wp_parse_url( $this->url, PHP_URL_PATH );
 		$this->query = array_key_exists('QUERY_STRING', $_SERVER) ? sanitize_text_field(wp_unslash($_SERVER['QUERY_STRING'])) : '';
 
 		// User agent

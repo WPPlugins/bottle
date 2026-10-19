@@ -176,6 +176,7 @@ class BottleBot {
         'bytedance'                     => 'Bytedance',
         'bytespider'                    => 'Bytedance',
         'ccbot'                         => 'Common Crawl Bot',
+        'coccocbot-web'                 => 'Cốc Cốc Robot',                     // https://coccoc.com/search/console/en/handle-overload-of-website-due-to-coc-coc-robot
         'censysinspect'                 => 'Censys Inspect',                    // https://docs.censys.com/docs/opt-out-of-data-collection
 
         // open ai chatgpt
@@ -192,8 +193,10 @@ class BottleBot {
         'cortex-xpanse'                 => 'Cortex Xpanse',
         'dataforseo-bot'                => 'DataForSEO Link Bot',               // https://dataforseo.com/dataforseo-bot
         'dotbot'                        => 'DotBot',
+        'dnbcrawler-analytics'          => 'DNB Crawler',                       // https://www.dnb.com/dnb-crawler.html
         'duckduckgo'                    => 'DuckDuckGo',
         'duckassistbot'                 => 'DuckAssistBot',                     // https://duckduckgo.com/duckduckgo-help-pages/results/duckassistbot
+        'ecoresearchcrawler'            => 'ECOresearch Crawler',               // https://ecoresearch.net/
         'facebookexternal'              => 'Facebook External',
         'genomecrawler'                 => 'Nokia Deepfield Genome Crawler',
 
@@ -259,7 +262,9 @@ class BottleBot {
         'go-http-client'                => 'Go HTTP Client',
         'python'                        => 'python',
         'wget'                          => 'Wget',
+        'nmap'                          => 'Nmap',                              // https://nmap.org/book/nse.html
         'httpclient'                    => 'HTTP Client',
+        'websiphon'                     => 'WebSiphon',                         // https://github.com/ArmandIsCoding/WebSiphon
 
         // known malicious bots
         'crusader-worker'               => '',                                  // https://crusaderproxy.com/

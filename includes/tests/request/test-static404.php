@@ -52,44 +52,58 @@ class BottleTestStatic404 extends BottleTestRequestPost404 {
                 // if we are counting it, increment, and also check to see if we've exceeded the threshold
                 if ( $count404 ) {
                     
-                    BottleUtils::debug_log( 'counting this 404');
+                    BottleUtils::debug_log( 'counting this 404 ' . $this->pipeline->req->path . ' ip: ' . $this->pipeline->req->ip );
 
-                    $obj = BottleUtils::count_get( $this->pipeline->prefix . '_ip_404_' . $this->pipeline->req->ip );
-                    if ($obj) {
+                    $ip_obj = BottleUtils::count_get( $this->pipeline->prefix . '_ip_404_' . $this->pipeline->req->ip );
+                    $path_obj = BottleUtils::count_get( $this->pipeline->prefix . '_path_404_' . $this->pipeline->req->path );
 
-                        $obj = intval($obj) + 1;
-                        BottleUtils::count_increment( $this->pipeline->prefix . '_ip_404_' . $this->pipeline->req->ip, $obj, $this->pipeline->notfound_measurement_window );
+                    // prepare for incrementing by making sure counts exist in cache. Refactored this to allow
+                    // independent counting of IP and path.
 
-                        if (intval($obj) > $this->pipeline->notfound_per_ip) {
-                            
-                            if ( $this->pipeline->notfound_uri_list ) {
-
-                                BottleUtils::debug_log( 'blocking static 404s: ' . $obj . ' session: ' . $this->pipeline->session_id . ' request: ' . $this->pipeline->req->path . ' ip: ' . $this->pipeline->req->ip );
-
-                                // outright clobber all processing when excessive 404s are hit for performance
-                                $this->result->reason = BOTTLE_REASON_HTTP_404s;
-                                $this->result->result = BOTTLE_RESULT_BLOCK;
-                                $this->result->run_status = BOTTLE_RUN_COMPLETE;
-                                $this->pipeline->skip_the_rest = true;
-
-                                $this->result->uri = $this->pipeline->req->path;
-                            } else {
-
-                                BottleUtils::debug_log( 'throttling 404s: ' . $obj . ' session: ' . $this->pipeline->session_id . ' request: ' . $this->pipeline->req->path . ' ip: ' . $this->pipeline->req->ip );
-
-                                $this->result->reason = BOTTLE_REASON_HTTP_404s;
-                                $this->result->result = BOTTLE_RESULT_THROTTLE;
-                                $this->result->run_status = BOTTLE_RUN_COMPLETE;
-                                $this->pipeline->skip_the_rest = true;
-
-                                $this->result->uri = $this->pipeline->req->path;
-                            }
-                        }
-            
+                    if ( $ip_obj ) {
+                        $ip_obj = intval($ip_obj) + 1;
+                        BottleUtils::count_increment( $this->pipeline->prefix . '_ip_404_' . $this->pipeline->req->ip, $ip_obj, $this->pipeline->notfound_measurement_window );
                     } else {
-                        // start
-                        $obj = 1;
-                        BottleUtils::count_reset( $this->pipeline->prefix . '_ip_404_' . $this->pipeline->req->ip, $obj, $this->pipeline->notfound_measurement_window );
+                        $ip_obj = 1;
+                        BottleUtils::count_reset( $this->pipeline->prefix . '_ip_404_' . $this->pipeline->req->ip, $ip_obj, $this->pipeline->notfound_measurement_window );
+                    }
+
+                    if ( $path_obj ) {
+                        $path_obj = intval($path_obj) + 1;
+                        BottleUtils::count_increment( $this->pipeline->prefix . '_path_404_' . $this->pipeline->req->path, $path_obj, $this->pipeline->notfound_measurement_window );
+                    } else {
+                        $path_obj = 1;
+                        BottleUtils::count_reset( $this->pipeline->prefix . '_path_404_' . $this->pipeline->req->path, $path_obj, $this->pipeline->notfound_measurement_window );
+                    }                    
+
+                    if (
+                        ( intval($ip_obj) > $this->pipeline->notfound_per_ip )
+                        or
+                        ( intval($path_obj) > $this->pipeline->notfound_per_path )
+                    ) {
+                        
+                        if ( $this->pipeline->notfound_uri_list ) {
+
+                            BottleUtils::debug_log( 'blocking static 404s: ' . $ip_obj . ' / ' . $this->pipeline->notfound_per_ip . '; ' . $path_obj . ' / ' . $this->pipeline->notfound_per_path . '; session: ' . $this->pipeline->session_id . ' request: ' . $this->pipeline->req->path . ' ip: ' . $this->pipeline->req->ip );
+
+                            // outright clobber all processing when excessive 404s are hit for performance
+                            $this->result->reason = BOTTLE_REASON_HTTP_404s;
+                            $this->result->result = BOTTLE_RESULT_BLOCK;
+                            $this->result->run_status = BOTTLE_RUN_COMPLETE;
+                            $this->pipeline->skip_the_rest = true;
+
+                            $this->result->uri = $this->pipeline->req->path;
+                        } else {
+
+                            BottleUtils::debug_log( 'throttling 404s: ' . $ip_obj . ' / ' . $this->pipeline->notfound_per_ip . '; ' . $path_obj . ' / ' . $this->pipeline->notfound_per_path . '; session: ' . $this->pipeline->session_id . ' request: ' . $this->pipeline->req->path . ' ip: ' . $this->pipeline->req->ip );
+
+                            $this->result->reason = BOTTLE_REASON_HTTP_404s;
+                            $this->result->result = BOTTLE_RESULT_THROTTLE;
+                            $this->result->run_status = BOTTLE_RUN_COMPLETE;
+                            $this->pipeline->skip_the_rest = true;
+
+                            $this->result->uri = $this->pipeline->req->path;
+                        }
                     }
                 } else {
                     BottleUtils::debug_log( 'ignoring this 404');

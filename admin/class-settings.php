@@ -65,12 +65,13 @@ class BottleSettings {
             ],
             '404s' => [
                 'name'                                          => esc_html__('404s', 'bottle'),
-                'description'                                   => esc_html__('404s of static files can be time-consuming for WordPress to process. This setting blocks IPs of clients that make too many requests for non-existent static resources, and throttles IPs of clients that make too many 404 page requests. This can be restricted to matching URLs only if the "URLs for matching" setting is specified; otherwise, leave the setting blank for this to apply to all 404s.', 'bottle'),
+                'description'                                   => esc_html__('404s of static files can be time-consuming for WordPress to process. This setting blocks IPs of clients that make too many requests for non-existent static resources, throttles IPs of clients that make too many 404 page requests, and throttles rotating IPs that make too many requests for the same URL. This can be restricted to matching URLs only if the "URLs for matching" setting is specified; otherwise, leave the setting blank for this to apply to all 404s.', 'bottle'),
                 'settings'                                      => [
                     'notfound_enabled'                          => ['default' => 0, 'name' => esc_html__('Enabled', 'bottle'), 'type' => 'toggle'],
                     'notfound_requests_per_ip_count'            => ['default' => 10, 'name' => esc_html__('404 requests per IP', 'bottle'), 'type' => 'number'],
+                    'notfound_requests_per_path_count'          => ['default' => 10, 'name' => esc_html__('404 requests per URL', 'bottle'), 'type' => 'number'],
                     'notfound_measurement_time_seconds'         => ['default' => 60, 'name' => esc_html__('Measurement time (seconds)', 'bottle'), 'type' => 'number'],
-                    'notfound_uri_list'                         => ['default' => '.gif|.jpg|.png|.css|.php', 'name' => esc_html__('URLs for matching (separated by |)', 'bottle'), 'type' => 'pipestring'],
+                    'notfound_uri_list'                         => ['default' => '.gif|.jpg|.png|.css|.php|.html', 'name' => esc_html__('URLs for matching (separated by |)', 'bottle'), 'type' => 'pipestring'],
                 ]
             ],
             'exclusion' => [

@@ -15,6 +15,24 @@ class BottleSettingsUI {
     private $option_name = 'bottle-settings';
     private $option_group = 'bottle-settings-group';
 
+    private $logging_enabled;
+    private $requests_enabled;
+    private $object_cache_enabled;
+
+    // throttle
+    private $cats;
+    private $intervals;
+    private $hours;
+    private $intervals_vals;
+
+    // bot stats
+    private $bot_uas;
+    private $bot_intervals;
+    private $bot_hours;
+    private $bot_intervals_vals;
+
+    private $last_day_throttle_rate;
+
     public function __construct() {
         add_action( 'admin_menu',       [$this, 'add_plugin_page']);
         add_action( 'admin_init',       [$this, 'page_init'] );
@@ -35,6 +53,75 @@ class BottleSettingsUI {
         add_action( 'wp_ajax_bottle_stats_refresh',             [$this, 'ajax_stats_refresh'] );
 
         add_action( 'wp_ajax_bottle_stats_filter',              [$this, 'ajax_stats_filter'] );
+
+        // dashboard widget
+        add_action( 'wp_dashboard_setup', [$this, 'add_dashboard_widget'] );
+
+        $this->init_stats();
+    }
+
+    private function init_stats() {
+        // Set class property
+        $this->options = get_option( $this->option_name );
+
+        $this->logging_enabled = ($this->options) ? (array_key_exists('logging_enabled', $this->options) ? $this->options['logging_enabled'] : false) : false;
+        $this->requests_enabled = ($this->options) ? (array_key_exists('logging_requests_enabled', $this->options) ? $this->options['logging_requests_enabled'] : false) : false;
+
+        $this->object_cache_enabled = wp_using_ext_object_cache();
+
+        // get metrics tab data
+        if ( $this->logging_enabled ) {
+            // get data for the throttle metrics
+            list( $this->cats, $this->intervals, $this->hours ) = BottleAdminUtils::get_stats_for_metrics();
+
+            // get data for the bot metrics
+            list( $this->bot_uas, $this->bot_intervals, $this->bot_hours ) = BottleAdminUtils::get_stats_for_metrics( 'bot' );
+
+            // convert to index-based arrays
+            $this->intervals_vals = array_values($this->intervals);
+            $this->bot_intervals_vals = array_values($this->bot_intervals);
+
+            // calculate last 24 hour throttle rate so we can color-code the recent throttle rate
+            $total_throttled = 0;
+            if ( sizeof($this->intervals_vals) >= 24 ) {
+                for ( $i = sizeof($this->intervals_vals)-24; $i < sizeof($this->intervals_vals); $i++) {
+                    $total_throttled += intval($this->intervals_vals[$i]['count']);
+                }
+            }
+            $this->last_day_throttle_rate = round($total_throttled / (60*60*24),4);
+        }
+    }
+
+    public function add_dashboard_widget() {
+        if ( $this->logging_enabled ) {
+            wp_add_dashboard_widget(
+                'bottle_dashboard_widget',                          // Widget slug
+                esc_html__('Bottle Throttle Metrics', 'bottle'),    // Title
+                [$this, 'dashboard_widget_display_callback']        // Display function
+            );
+        }
+    }
+
+    public function dashboard_widget_display_callback() {
+        echo "
+        <script>
+        jQuery( document ).ready(function() {
+            if ( typeof bottle_latest_rate_data !== 'undefined' ) {
+                Plotly.newPlot('bottle-latest-rate', bottle_latest_rate_data, bottle_latest_rate_layout, bottle_latest_rate_config);
+            }
+        });
+        </script>
+        ";
+        
+        $this->output_throttle_actions_box();
+
+        echo '<ul style="display: flex; flex-direction: row; gap: 10px; padding-left: 0;">';
+        echo '<li>' . esc_html('View', 'bottle') . ':</li>';
+        echo '<li><a href="' . esc_url(admin_url('options-general.php?page=bottle-settings#status')) . '">' . esc_html__('Status', 'bottle') . '</a></li>';
+        echo '<li><a href="' . esc_url(admin_url('options-general.php?page=bottle-settings#metrics')) . '">' . esc_html__('Metrics', 'bottle') . '</a></li>';
+        echo '<li><a href="' . esc_url(admin_url('options-general.php?page=bottle-settings#log')) . '">' . esc_html__('Throttle Log', 'bottle') . '</a></li>';
+        echo '<li style="margin-left: auto;"><a href="' . esc_url(admin_url('options-general.php?page=bottle-settings#settings')) . '">' . esc_html__('Settings', 'bottle') . '</a></li>';
+        echo '</ul>';
     }
 
     /**
@@ -54,13 +141,17 @@ class BottleSettingsUI {
 
     public function enqueue_scripts( $hook_suffix ) {
 
-        // avoid clobbering wordpress
-        if ( str_ends_with( $hook_suffix, 'bottle-settings' ) ) {
+        // avoid clobbering wordpress by checking hook suffix
 
-            wp_enqueue_script( 'bottle-plotly', plugin_dir_url( __FILE__ ) . 'js/plotly-3.7.0.min.js',      ['jquery'], BOTTLE_VERSION, ['in_footer' => true] );
-
-            wp_enqueue_script( 'bottle-js',     plugin_dir_url( __FILE__ ) . 'js/bottle-admin.js',          ['jquery'], BOTTLE_VERSION, ['in_footer' => true] );
+        // load for dashboard and bottle settings pages only
+        if ( $hook_suffix == 'index.php' or str_ends_with( $hook_suffix, 'bottle-settings' ) ) {
             wp_enqueue_style(  'bottle-style',  plugin_dir_url( __FILE__ ) . 'css/bottle-admin-style.css',  [],         BOTTLE_VERSION );
+            wp_enqueue_script( 'bottle-plotly', plugin_dir_url( __FILE__ ) . 'js/plotly-4.1.1.min.js',      ['jquery'], BOTTLE_VERSION, ['in_footer' => true] );
+        }
+
+        // load for bottle settings page only
+        if ( str_ends_with( $hook_suffix, 'bottle-settings' ) ) {
+            wp_enqueue_script( 'bottle-js',     plugin_dir_url( __FILE__ ) . 'js/bottle-admin.js',          ['jquery'], BOTTLE_VERSION, ['in_footer' => true] );
             wp_enqueue_script( 'bottle-ajax',   plugin_dir_url( __FILE__ ) . 'js/bottle-ajax.js',           ['jquery'], BOTTLE_VERSION, ['in_footer' => true] );
         }
     }
@@ -148,41 +239,11 @@ class BottleSettingsUI {
         defined('BOTTLE_LOGGING_ENABLED') or define('BOTTLE_LOGGING_ENABLED', false);
         defined('BOTTLE_LOGGING_REQUESTS_ENABLED') or define ('BOTTLE_LOGGING_REQUESTS_ENABLED', false);
 
-        // Set class property
-        $this->options = get_option( $this->option_name );
-
-        $logging_enabled = ($this->options) ? (array_key_exists('logging_enabled', $this->options) ? $this->options['logging_enabled'] : false) : false;
-        $requests_enabled = ($this->options) ? (array_key_exists('logging_requests_enabled', $this->options) ? $this->options['logging_requests_enabled'] : false) : false;
-
-        $object_cache_enabled = wp_using_ext_object_cache();
-
-        // get metrics tab data
-        if ( $logging_enabled ) {
-            // get data for the throttle metrics
-            list( $cats, $intervals, $hours ) = BottleAdminUtils::get_stats_for_metrics();
-
-            // get data for the bot metrics
-            list( $bot_uas, $bot_intervals, $bot_hours ) = BottleAdminUtils::get_stats_for_metrics( 'bot' );
-
-            // convert to index-based arrays
-            $intervals_vals = array_values($intervals);
-            $bot_intervals_vals = array_values($bot_intervals);
-
-            // calculate last 24 hour throttle rate so we can color-code the recent throttle rate
-            $total_throttled = 0;
-            if ( sizeof($intervals_vals) >= 24 ) {
-                for ( $i = sizeof($intervals_vals)-24; $i < sizeof($intervals_vals); $i++) {
-                    $total_throttled += intval($intervals_vals[$i]['count']);
-                }
-            }
-            $last_day_throttle_rate = round($total_throttled / (60*60*24),4);
-        }
-
         $nonce = wp_create_nonce('bottle_nonce');
         ?>
         <div class="wrap">
             <?php
-            if ( $logging_enabled and $cats and $intervals and $hours ) {
+            if ( $this->logging_enabled and $this->cats and $this->intervals and $this->hours ) {
             ?>
             <!-- filter modal -->
             <dialog id="bottle-filter-dialog" onClick="jQuery('#bottle-filter-dialog')[0].close();">
@@ -203,75 +264,11 @@ class BottleSettingsUI {
                 const bottle_string_path = `<?php esc_attr_e('Path', 'bottle') ?>`;
                 const bottle_string_ua = `<?php esc_attr_e('User Agent', 'bottle') ?>`;
 
-                const last_day_throttle_rate = <?php echo esc_attr($last_day_throttle_rate) ?>;
+                const bottle_last_day_throttle_rate = <?php echo esc_attr($this->last_day_throttle_rate) ?>;
 
-                const latest_rate_data_hours = [
+                const bottle_categories = [
                     <?php
-                    for ( $i = sizeof($intervals_vals)-24; $i < sizeof($intervals_vals); $i++) {
-                        echo "'" . esc_attr($intervals_vals[$i]['adj_date']) . "',";
-                    }
-                    ?>
-                ];
-                const latest_rate_count_data_vals = [
-                    <?php
-                    for ( $i = sizeof($intervals_vals)-24; $i < sizeof($intervals_vals); $i++) {
-                        echo "'" . esc_attr(intval($intervals_vals[$i]['count'])) . "',";
-                    }
-                    ?>
-                ];
-                const latest_rate_rate_data_vals = [
-                    <?php
-                    for ( $i = sizeof($intervals_vals)-24; $i < sizeof($intervals_vals); $i++) {
-                        echo "'" . esc_attr(round(intval($intervals_vals[$i]['count']) / (60*60),4)) . "',";
-                    }
-                    ?>
-                ];
-                const latest_rate_bot_vals = [
-                    <?php
-                    for ( $i = sizeof($bot_intervals_vals)-24; $i < sizeof($bot_intervals_vals); $i++) {
-                        echo "'" . esc_attr(intval($bot_intervals_vals[$i]['count'])) . "',";
-                    }
-                    ?>
-                ];
-                const latest_rate_trace = {
-                    x: latest_rate_data_hours,
-                    y: latest_rate_count_data_vals,
-                    customdata: latest_rate_rate_data_vals,
-                    mode: 'lines+markers',
-                    name: 'Throttle Rate',
-                    line: {shape: 'spline', color: 'darkorange'},
-                    type: 'scatter',
-                    fill: 'tonexty',
-                    hovertemplate: 'Throttle Rate: %{y} / hr (%{customdata} / second)<extra></extra>',
-                };
-                const latest_bot_rate_trace = {
-                    x: latest_rate_data_hours,
-                    y: latest_rate_bot_vals,
-                    mode: 'lines+markers',
-                    name: 'Bot Rate',
-                    line: {shape: 'spline', color: 'darkgrey'},
-                    type: 'scatter',
-                    hovertemplate: 'Bot Rate: %{y} / hr<extra></extra>',
-                };
-
-                const latest_rate_data = [ latest_rate_trace ];
-                const latest_rate_layout = {
-                    margin: { t: 0, b: 35, l: 5, r: 5 },
-                    height: 125,
-                    showlegend: false,
-                    yaxis: {
-                        showticklabels: false,
-                        fixedrange: true,
-                    },
-                    xaxis: {
-                        fixedrange: true,
-                    },
-                    hovermode: 'x unified',
-                };
-
-                const categories = [
-                    <?php
-                    $filtered = array_filter($cats, function($cat) {
+                    $filtered = array_filter($this->cats, function($cat) {
                         return $cat != 'PoW_solved';
                     }, ARRAY_FILTER_USE_KEY);
                     foreach ($filtered as $cat => $count) {
@@ -286,9 +283,9 @@ class BottleSettingsUI {
                     ?>
                 ];
 
-                const pow_categories = [
+                const bottle_pow_categories = [
                     <?php
-                    $filtered = array_filter($cats, function($cat) {
+                    $filtered = array_filter($this->cats, function($cat) {
                         return $cat == 'PoW_solved';
                     }, ARRAY_FILTER_USE_KEY);
                     foreach ($filtered as $cat => $count) {
@@ -298,22 +295,22 @@ class BottleSettingsUI {
                     ?>
                 ];
 
-                const interval_data = [
+                const bottle_interval_data = [
                     <?php
-                    foreach ($hours as $hour) {
-                        echo "'" . esc_attr($intervals[$hour]['adj_date']) . "',";
+                    foreach ($this->hours as $hour) {
+                        echo "'" . esc_attr($this->intervals[$hour]['adj_date']) . "',";
                     }
                     ?>
                 ];
 
-                const multi = [
+                const bottle_multi = [
 <?php
-                    $filtered = array_filter($cats, function($cat) {
+                    $filtered = array_filter($this->cats, function($cat) {
                         return $cat != 'PoW_solved';
                     }, ARRAY_FILTER_USE_KEY);
                     foreach ($filtered as $cat => $count) {
                         echo '[';
-                        foreach ($intervals as $item) {
+                        foreach ($this->intervals as $item) {
                             if (array_key_exists($cat, $item)) {
                                 echo esc_attr($item[$cat]) . ",";
                             } else {
@@ -324,15 +321,15 @@ class BottleSettingsUI {
                     }
                     ?>
                 ];
-                const pow_multi = [
+                const bottle_pow_multi = [
                     <?php
-                    $filtered = array_filter($cats, function($cat) {
+                    $filtered = array_filter($this->cats, function($cat) {
                         return $cat == 'PoW_solved';
                     }, ARRAY_FILTER_USE_KEY);
                     $max_pow_solved = 0; // for setting dtick on the colorbar
                     foreach ($filtered as $cat => $count) {
                         echo '[';
-                        foreach ($intervals as $item) {
+                        foreach ($this->intervals as $item) {
                             if (array_key_exists($cat, $item)) {
                                 if ($item[$cat] > $max_pow_solved) {
                                     $max_pow_solved = $item[$cat];
@@ -347,28 +344,28 @@ class BottleSettingsUI {
                     ?>
                 ];
 
-                const fierycolors = [
+                const bottle_fierycolors = [
                     [0, 'rgb(240, 240, 240)'],
                     [0.01, 'rgb(255, 255, 0)'],
                     [0.5, 'rgb(255, 0, 0)'],
                     [1, 'rgb(0, 0, 0)'],
                 ];
 
-                const happycolors = [
+                const bottle_happycolors = [
                     [0, 'rgb(228, 228, 228)'],
                     [1, 'rgb(0, 0, 255)'],
                 ]
 
-                const heatdata = [
+                const bottle_heatdata = [
                     {
-                        z: multi,
-                        x: interval_data,
-                        y: categories,
+                        z: bottle_multi,
+                        x: bottle_interval_data,
+                        y: bottle_categories,
                         type: 'heatmap',
                         yaxis: 'y1',
                         hoverongaps: false,
                         autocolorscale: false,
-                        colorscale: fierycolors,
+                        colorscale: bottle_fierycolors,
                         colorbar: {len: 1, xanchor: 'right', ypad: 0, xpad: 10},
                         xgap: 1,
                         ygap: 1,
@@ -379,18 +376,18 @@ class BottleSettingsUI {
                     },
                     <?php
                     // hide pow chart if unused
-                    $show_pow_chart = array_search( 'PoW_solved', array_keys($cats) );
+                    $show_pow_chart = array_search( 'PoW_solved', array_keys($this->cats) );
                     if ( $show_pow_chart !== false ) {
                     ?>
                     {
-                        z: pow_multi,
-                        x: interval_data,
-                        y: pow_categories,
+                        z: bottle_pow_multi,
+                        x: bottle_interval_data,
+                        y: bottle_pow_categories,
                         type: 'heatmap',
                         yaxis: 'y2',
                         hoverongaps: false,
                         autocolorscale: false,
-                        colorscale: happycolors,
+                        colorscale: bottle_happycolors,
                         colorbar: {len: 0.5, xanchor: 'left'<?php if ($max_pow_solved <= 5) { echo ', dtick: 1'; } ?>},
                         xgap: 1,
                         ygap: 1,
@@ -405,7 +402,7 @@ class BottleSettingsUI {
 
                 ];
 
-                const layout = {
+                const bottle_layout = {
                     margin: { t: 0 },
                     xaxis:  {
                         domain: [0.02, 0.94],
@@ -418,9 +415,9 @@ class BottleSettingsUI {
                         fixedrange: true,
                     },
                     <?php if ($show_pow_chart !== false) { ?>yaxis2: { domain: [0.75, 1.0], fixedrange: true, },<?php } ?>
-                    height: (categories.length * 30) > 500 ? categories.length * 30 : 500,
+                    height: (bottle_categories.length * 30) > 500 ? bottle_categories.length * 30 : 500,
                 }
-                const config = {
+                const bottle_config = {
                     responsive: true,
                     displayModeBar: false,
                 }
@@ -429,14 +426,14 @@ class BottleSettingsUI {
             <?php
             } /* end metrics */
 
-            if ( $logging_enabled and $bot_uas and $bot_intervals and $bot_hours ) {
+            if ( $this->logging_enabled and $this->bot_uas and $this->bot_intervals and $this->bot_hours ) {
             ?>
             <script type="text/javascript">
 
                 // used for hover
-                const bot_categories = [
+                const bottle_bot_categories = [
                     <?php
-                    foreach ($bot_uas as $cat => $count) {
+                    foreach ($this->bot_uas as $cat => $count) {
                         $new = str_replace('_', ' ', $cat);
                         $vpos = strpos($new, '::verified');
                         $upos = strpos($new, '::unverified');
@@ -452,9 +449,9 @@ class BottleSettingsUI {
                 ];
 
                 // used for shorter y axis labels
-                const bot_ticktext = [
+                const bottle_bot_ticktext = [
                     <?php
-                    foreach ($bot_uas as $cat => $count) {
+                    foreach ($this->bot_uas as $cat => $count) {
                         $new = $cat;
 
                         // get_stats_for_metrics was modified to collapse UAs of known bots
@@ -481,19 +478,19 @@ class BottleSettingsUI {
                     ?>
                 ];
 
-                const bot_interval_data = [
+                const bottle_bot_interval_data = [
                     <?php
-                    foreach ($bot_hours as $hour) {
-                        echo "'" . esc_attr($bot_intervals[$hour]['adj_date']) . "',";
+                    foreach ($this->bot_hours as $hour) {
+                        echo "'" . esc_attr($this->bot_intervals[$hour]['adj_date']) . "',";
                     }
                     ?>
                 ];
 
-                const bot_multi = [
+                const bottle_bot_multi = [
 <?php
-                    foreach ($bot_uas as $cat => $count) {
+                    foreach ($this->bot_uas as $cat => $count) {
                         echo '[';
-                        foreach ($bot_intervals as $item) {
+                        foreach ($this->bot_intervals as $item) {
                             if (array_key_exists($cat, $item)) {
                                 echo esc_attr($item[$cat]) . ",";
                             } else {
@@ -505,24 +502,24 @@ class BottleSettingsUI {
                     ?>
                 ];
 
-                const bot_fierycolors = [
+                const bottle_bot_fierycolors = [
                     [0, 'rgb(240, 240, 240)'],
                     [0.01, 'rgb(255, 255, 0)'],
                     [0.5, 'rgb(255, 0, 0)'],
                     [1, 'rgb(0, 0, 0)'],
                 ];
 
-                const bot_heatdata = [
+                const bottle_bot_heatdata = [
                     {
-                        z: bot_multi,
-                        x: bot_interval_data,
-                        y: bot_categories,
+                        z: bottle_bot_multi,
+                        x: bottle_bot_interval_data,
+                        y: bottle_bot_categories,
                         type: 'heatmap',
                         yaxis: 'y1',
                         hoverongaps: false,
                         autocolorscale: false,
-                        colorscale: bot_fierycolors,
-                        colorbar: {len: (bot_categories.length <= 25) ? 1 : 0.5, lenmode: 'fraction', xanchor: 'right', ypad: 0, xpad: 10},
+                        colorscale: bottle_bot_fierycolors,
+                        colorbar: {len: (bottle_bot_categories.length <= 25) ? 1 : 0.5, lenmode: 'fraction', xanchor: 'right', ypad: 0, xpad: 10},
                         showscale: false,
                         xgap: 1,
                         ygap: 1,
@@ -534,7 +531,7 @@ class BottleSettingsUI {
 
                 ];
 
-                const bot_layout = {
+                const bottle_bot_layout = {
                     margin: { t: 0 },
                     xaxis: {
                         domain: [0.1, 0.94],
@@ -543,15 +540,15 @@ class BottleSettingsUI {
                     yaxis: {
                         automargin: true, 
                         domain: [0, 1.0],
-                        ticktext: bot_ticktext,
+                        ticktext: bottle_bot_ticktext,
                         tickmode: 'array',
-                        tickvals: bot_categories,
+                        tickvals: bottle_bot_categories,
                         fixedrange: true,
                     },
-                    height: (bot_categories.length * 30) > 500 ? bot_categories.length * 30 : 500,
+                    height: (bottle_bot_categories.length * 30) > 500 ? bottle_bot_categories.length * 30 : 500,
                 }
 
-                const bot_config = {
+                const bottle_bot_config = {
                     responsive: true,
                     displayModeBar: false,
                 }
@@ -573,10 +570,10 @@ class BottleSettingsUI {
                 <div class="bottle-tabs__pills">
                     <button class="bottle-btn active" data-id="status"><?php esc_html_e('Status', 'bottle') ?></button>
                     <button class="bottle-btn" data-id="settings"><?php esc_html_e('Settings', 'bottle') ?></button>
-                    <?php if ( $requests_enabled ) { ?>
+                    <?php if ( $this->requests_enabled ) { ?>
                     <button class="bottle-btn" data-id="requests"><?php esc_html_e('Requests', 'bottle') ?></button>
                     <?php } ?>
-                    <?php if ( $logging_enabled ) { ?>
+                    <?php if ( $this->logging_enabled ) { ?>
                     <button class="bottle-btn" data-id="metrics"><?php esc_html_e('Metrics', 'bottle') ?></button>
                     <button class="bottle-btn" data-id="log"><?php esc_html_e('Log', 'bottle') ?></button>
                     <button class="bottle-btn" data-id="uas"><?php esc_html_e('UAs', 'bottle') ?></button>
@@ -607,27 +604,7 @@ class BottleSettingsUI {
                     <?php } ?>
                     
 
-                    <?php
-                    if ( $logging_enabled ) { 
-                        $stats_arr = $this->get_stats();
-                        $display_stats = ($stats_arr['last']) ? '' : 'none';
-                    ?>
-
-                    <div id="bottle-stats" class="bottle-stats-flex container" style="display: <?php echo esc_html($display_stats) ?>">
-                        <div class="bottle-stats-box"><?php esc_html_e('Latest Activity:', 'bottle') ?><br /><span id="bottle-stats-last"><?php echo esc_html($stats_arr['last']) ?></span></div>
-                        <div class="bottle-stats-box"><?php esc_html_e('Rate:', 'bottle') ?><br /><span id="bottle-stats-rate"><?php echo esc_html($stats_arr['rate']) ?><span></div>
-                        <div class="bottle-stats-box"><?php esc_html_e('Current Time', 'bottle') ?><br /><span id="bottle-stats-time"><?php echo esc_html($stats_arr['time']) ?></span></div>
-                    </div>
-                    <div id="bottle-stats-timeframe" style="padding-bottom: 1.1em;"><?php echo esc_html($stats_arr['timeframe']) ?></div>
-
-                    <div class="bottle-settings-box" style="display: <?php echo esc_html($display_stats) ?>">
-                        Throttle actions per hour, last 24 hours (<?php echo esc_html($last_day_throttle_rate) ?> / second)<br />
-                        <div id="bottle-latest-rate" style="display: <?php echo esc_html($display_stats) ?>"></div>
-                    </div>
-
-                    <?php 
-                    } 
-                    ?>
+                    <?php $this->output_throttle_actions_box( true); ?>
 
                     <div class="bottle-settings-box">
                         <?php esc_html_e('Client IP Address:', 'bottle') ?>
@@ -668,7 +645,7 @@ class BottleSettingsUI {
 
                     <div class="bottle-settings-box">
                         <?php esc_html_e('Object Cache:', 'bottle') ?>
-                        <?php if ( $object_cache_enabled ) { ?>
+                        <?php if ( $this->object_cache_enabled ) { ?>
                             <span style="color: green;">
                                 <?php esc_html_e('Enabled', 'bottle'); ?>
                             </span>
@@ -860,7 +837,7 @@ sub vcl_deliver {
                         , 'bottle') ?>
                     </p>
                     <?php
-                    if ( $requests_enabled ) {
+                    if ( $this->requests_enabled ) {
                         $table = new Bottle_Requests_List();
                         $table->prepare_items();
                         $table->display();
@@ -906,7 +883,7 @@ sub vcl_deliver {
                         , 'bottle') ?>
                     </p>
                     <?php
-                    if ( $logging_enabled ) {
+                    if ( $this->logging_enabled ) {
                         $table = new Bottle_Throttle_List();
                         $table->prepare_items();
                         $table->display();
@@ -923,7 +900,7 @@ sub vcl_deliver {
                         <?php esc_html_e("This is a live view of all throttled User Agents (last 1000 throttle log entries).", 'bottle') ?>
                     </p>
                     <?php
-                    if ( $logging_enabled ) {
+                    if ( $this->logging_enabled ) {
                         $table = new Bottle_UAs_List();
                         $table->prepare_items();
                         $table->display();
@@ -940,7 +917,7 @@ sub vcl_deliver {
                         <?php esc_html_e("This is a live view of all throttled paths (last 1000 throttle log entries).", 'bottle') ?>
                     </p>
                     <?php
-                    if ( $logging_enabled ) {
+                    if ( $this->logging_enabled ) {
                         $table = new Bottle_Paths_List();
                         $table->prepare_items();
                         $table->display();
@@ -957,7 +934,7 @@ sub vcl_deliver {
                         <?php esc_html_e("This is a live view of all throttled IPs (last 1000 throttle log entries).", 'bottle') ?>
                     </p>
                     <?php
-                    if ( $logging_enabled ) {
+                    if ( $this->logging_enabled ) {
                         $table = new Bottle_IPs_List();
                         $table->prepare_items();
                         $table->display();
@@ -967,6 +944,105 @@ sub vcl_deliver {
 
             </div>
         </div>
+        <?php
+    }
+
+    public function output_throttle_actions_box( $is_settings = false ) {
+        if ( $this->logging_enabled ) {
+            $stats_arr = $this->get_stats();
+            $display_stats = ($stats_arr['last']) ? '' : 'none';
+            $this->output_js_latest_rate();
+        ?>
+
+        <?php if ( $is_settings ) { ?>
+        <div id="bottle-stats" class="bottle-stats-flex container" style="display: <?php echo esc_html($display_stats) ?>">
+            <div class="bottle-stats-box"><?php esc_html_e('Latest Activity:', 'bottle') ?><br /><span id="bottle-stats-last"><?php echo esc_html($stats_arr['last']) ?></span></div>
+            <div class="bottle-stats-box"><?php esc_html_e('Rate:', 'bottle') ?><br /><span id="bottle-stats-rate"><?php echo esc_html($stats_arr['rate']) ?><span></div>
+            <div class="bottle-stats-box"><?php esc_html_e('Current Time', 'bottle') ?><br /><span id="bottle-stats-time"><?php echo esc_html($stats_arr['time']) ?></span></div>
+        </div>
+        <div id="bottle-stats-timeframe" style="padding-bottom: 1.1em;"><?php echo esc_html($stats_arr['timeframe']) ?></div>
+        <?php } ?>
+
+        <div class="bottle-settings-box" style="display: <?php echo esc_html($display_stats) ?>">
+            <?php esc_html_e('Throttle actions per hour, last 24 hours:', 'bottle') ?> (<?php echo esc_html($this->last_day_throttle_rate) ?> / <?php esc_html_e('second', 'bottle') ?>)<br />
+            <div id="bottle-latest-rate" style="display: <?php echo esc_html($display_stats) ?>"></div>
+        </div>
+
+        <?php 
+        }
+    }
+
+    private function output_js_latest_rate() {
+        ?>
+            <script>
+                const bottle_latest_rate_data_hours = [
+                    <?php
+                    for ( $i = sizeof($this->intervals_vals)-24; $i < sizeof($this->intervals_vals); $i++) {
+                        echo "'" . esc_attr($this->intervals_vals[$i]['adj_date']) . "',";
+                    }
+                    ?>
+                ];
+                const bottle_latest_rate_count_data_vals = [
+                    <?php
+                    for ( $i = sizeof($this->intervals_vals)-24; $i < sizeof($this->intervals_vals); $i++) {
+                        echo "'" . esc_attr(intval($this->intervals_vals[$i]['count'])) . "',";
+                    }
+                    ?>
+                ];
+                const bottle_latest_rate_rate_data_vals = [
+                    <?php
+                    for ( $i = sizeof($this->intervals_vals)-24; $i < sizeof($this->intervals_vals); $i++) {
+                        echo "'" . esc_attr(round(intval($this->intervals_vals[$i]['count']) / (60*60),4)) . "',";
+                    }
+                    ?>
+                ];
+                const bottle_latest_rate_bot_vals = [
+                    <?php
+                    for ( $i = sizeof($this->bot_intervals_vals)-24; $i < sizeof($this->bot_intervals_vals); $i++) {
+                        echo "'" . esc_attr(intval($this->bot_intervals_vals[$i]['count'])) . "',";
+                    }
+                    ?>
+                ];
+                const bottle_latest_rate_trace = {
+                    x: bottle_latest_rate_data_hours,
+                    y: bottle_latest_rate_count_data_vals,
+                    customdata: bottle_latest_rate_rate_data_vals,
+                    mode: 'lines+markers',
+                    name: 'Throttle Rate',
+                    line: {shape: 'spline', color: 'darkorange'},
+                    type: 'scatter',
+                    fill: 'tonexty',
+                    hovertemplate: 'Throttle Rate: %{y} / hr (%{customdata} / second)<extra></extra>',
+                };
+                const bottle_latest_bot_rate_trace = {
+                    x: bottle_latest_rate_data_hours,
+                    y: bottle_latest_rate_bot_vals,
+                    mode: 'lines+markers',
+                    name: 'Bot Rate',
+                    line: {shape: 'spline', color: 'darkgrey'},
+                    type: 'scatter',
+                    hovertemplate: 'Bot Rate: %{y} / hr<extra></extra>',
+                };
+
+                const bottle_latest_rate_data = [ bottle_latest_rate_trace ];
+                const bottle_latest_rate_layout = {
+                    margin: { t: 0, b: 35, l: 5, r: 5 },
+                    height: 125,
+                    showlegend: false,
+                    yaxis: {
+                        showticklabels: false,
+                        fixedrange: true,
+                    },
+                    xaxis: {
+                        fixedrange: true,
+                    },
+                    hovermode: 'x unified',
+                };
+                const bottle_latest_rate_config = {
+                    responsive: true,
+                    displayModeBar: false,
+                };
+            </script>
         <?php
     }
 

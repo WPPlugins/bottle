@@ -75,17 +75,17 @@ function bottle_set_refresh() {
 }
 
 function bottle_plot_metrics() {
-    if (typeof heatdata !== 'undefined') {
-        Plotly.newPlot('bottle-heatmap', heatdata, layout, config);
+    if (typeof bottle_heatdata !== 'undefined') {
+        Plotly.newPlot('bottle-heatmap', bottle_heatdata, bottle_layout, bottle_config);
     }
-    if (typeof bot_heatdata !== 'undefined') {
-        Plotly.newPlot('bottle-bot-heatmap', bot_heatdata, bot_layout, bot_config);
+    if (typeof bottle_bot_heatdata !== 'undefined') {
+        Plotly.newPlot('bottle-bot-heatmap', bottle_bot_heatdata, bottle_bot_layout, bottle_bot_config);
     }
 }
 
 function bottle_plot_latest_rate() {
-    if ( typeof latest_rate_data !== 'undefined' ) {
-        Plotly.newPlot('bottle-latest-rate', latest_rate_data, latest_rate_layout, config);
+    if ( typeof bottle_latest_rate_data !== 'undefined' && typeof bottle_config !== 'undefined' ) {
+        Plotly.newPlot('bottle-latest-rate', bottle_latest_rate_data, bottle_latest_rate_layout, bottle_config);
     }
 }
 

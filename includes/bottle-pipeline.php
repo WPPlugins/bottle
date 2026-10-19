@@ -67,6 +67,7 @@ class BottlePipeline {
 	public $notfound_enabled = 					false;
     public $notfound_measurement_window =      	false; //MINUTE_IN_SECONDS;
 	public $notfound_per_ip = 					false; //10;
+	public $notfound_per_path = 				false; //10;
     public $notfound_uri_list =                	false; //'.gif|.jpg|.png|.css|.php';
 
 	// request rate on a per-IP basis
@@ -140,6 +141,7 @@ class BottlePipeline {
 		$this->notfound_enabled = 					BottleUtils::safe_const('BOTTLE_NOTFOUND_ENABLED');
 		$this->notfound_measurement_window =    	BottleUtils::safe_const('BOTTLE_NOTFOUND_MEASUREMENT_TIME_SECONDS'); //MINUTE_IN_SECONDS;
 		$this->notfound_per_ip = 					BottleUtils::safe_const('BOTTLE_NOTFOUND_REQUESTS_PER_IP_COUNT'); //10;
+		$this->notfound_per_path =				 	BottleUtils::safe_const('BOTTLE_NOTFOUND_REQUESTS_PER_PATH_COUNT'); //10;
 		$this->notfound_uri_list =              	BottleUtils::safe_const('BOTTLE_NOTFOUND_URI_LIST'); //'.gif|.jpg|.png|.css|.php';
 
 		$this->rate_per_ip_enabled =				BottleUtils::safe_const('BOTTLE_RATE_PER_IP_ENABLED');
