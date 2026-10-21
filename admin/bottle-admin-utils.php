@@ -322,7 +322,7 @@ class BottleAdminUtils {
         $path = self::sidecar_path_from_log_path( $file );
         if ($path and file_exists($path)) {
             $out = self::read_file_from_line( $path, 2, 1 ); // exclude the php line
-            $obj = unserialize($out['lines'][0]);
+            $obj = unserialize(trim($out['lines'][0])); // trim fixes warning in php 8.3
             unset($out);
             return $obj;
         }
@@ -740,22 +740,22 @@ class BottleAdminUtils {
 
     public static function format_test_result($result_string) {
         switch ($result_string) {
-            case 'disabled';
+            case 'disabled':
                 return esc_html__('disabled', 'bottle');
                 break;
-            case 'skipped';
+            case 'skipped':
                 return esc_html__('skipped', 'bottle');
                 break;
-            case 'throttle';
+            case 'throttle':
                 return esc_html__('throttle', 'bottle');
                 break;
-            case 'block';
+            case 'block':
                 return esc_html__('block', 'bottle');
                 break;
-            case 'exclude';
+            case 'exclude':
                 return esc_html__('exclude', 'bottle');
                 break;
-            case 'pass';
+            case 'pass':
                 return esc_html__('pass', 'bottle');
                 break;
             default:

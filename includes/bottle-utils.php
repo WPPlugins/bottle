@@ -590,7 +590,14 @@ class BottleRequest {
 
 		// Path
 		$this->url = home_url(array_key_exists('REQUEST_URI', $_SERVER) ? sanitize_url(wp_unslash($_SERVER['REQUEST_URI'])) : '');
-		$this->path = wp_parse_url( $this->url, PHP_URL_PATH );
+		
+        // since sanitize_url can return null, we need to check for that before parsing the URL
+        // https://developer.wordpress.org/reference/functions/sanitize_url/
+        if ( ! is_null($this->url) ) {
+            $this->path = wp_parse_url( $this->url, PHP_URL_PATH );
+        } else {
+            $this->path = '';
+        }
 		$this->method = array_key_exists('REQUEST_METHOD', $_SERVER) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_METHOD'])) : '';
 		$this->query = array_key_exists('QUERY_STRING', $_SERVER) ? sanitize_text_field(wp_unslash($_SERVER['QUERY_STRING'])) : '';
 
