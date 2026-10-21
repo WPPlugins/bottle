@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv3 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Bottle 0.4.5\n"
+"Project-Id-Version: Bottle 0.4.6\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/bottle\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-21T18:59:52+00:00\n"
+"POT-Creation-Date: 2026-10-21T21:19:41+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.7.1\n"
 "X-Domain: bottle\n"
@@ -470,7 +470,7 @@ msgstr ""
 
 #: admin/ui-settings.php:123
 #: admin/ui-settings.php:572
-#: bottle.php:165
+#: bottle.php:171
 msgid "Settings"
 msgstr ""
 
@@ -769,10 +769,10 @@ msgid_plural "%s requests"
 msgstr[0] ""
 msgstr[1] ""
 
-#: bottle.php:174
+#: bottle.php:180
 msgid "Support"
 msgstr ""
 
-#: bottle.php:175
+#: bottle.php:181
 msgid "Write a review"
 msgstr ""

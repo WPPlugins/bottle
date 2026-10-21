@@ -4,7 +4,7 @@
  * Plugin Name:       Bottle
  * Plugin URI:        https://www.tecture.com
  * Description:       A simple bot throttling plugin
- * Version:           0.4.5
+ * Version:           0.4.6
  * Author:            benrowland
  * Author URI:        https://www.tecture.com
  * License:           GPLv3 or later
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die;
 }
 
-define('BOTTLE_VERSION', '0.4.5');
+define('BOTTLE_VERSION', '0.4.6');
 define('BOTTLE_PLUGIN_FILE', __FILE__);
 define('BOTTLE_PLUGIN_ABSPATH', dirname( BOTTLE_PLUGIN_FILE ));
 define('BOTTLE_PLUGIN_BASE', plugin_basename( BOTTLE_PLUGIN_FILE ));
@@ -155,7 +155,13 @@ class Bottle {
 				
 				// build IP list only if settings update works so this won't happen
 				// for every request if there is a settings file write error.
-				BottleAdminUtils::build_ip_lists();
+
+				// Also, test for is_admin because a non-admin request could trigger this and bomb
+				// without access to the admin utils class (and we don't want to make users
+				// wait for all the http calls, anyway).
+				if ( is_admin() ) {
+					BottleAdminUtils::build_ip_lists();
+				}
 			}
 		}
 	}

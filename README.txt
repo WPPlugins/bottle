@@ -4,7 +4,7 @@ Author URI:             https://www.tecture.com
 Requires at least:      6.7
 Requires PHP:           7.4
 Tested up to:           7.1
-Stable tag:             0.4.5
+Stable tag:             0.4.6
 License:                GPLv3 or later
 License URI:            https://www.gnu.org/licenses/gpl-3.0.html
 Tags:                   bot, security, firewall, throttle
@@ -90,8 +90,11 @@ Today, we run it on all of our sites. We find it protects them while minimizing 
 
 == Changelog ==
 
+= 0.4.6 =
+* Fixed php error when rebuilding IP address validation lists during upgrade
+
 = 0.4.5 =
-* Fix php warnings
+* Fixed php warnings
 
 = 0.4.4 =
 * New feature: Added path 404 tracking to guard against rotating IP requests for same 404
