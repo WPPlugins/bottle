@@ -87,6 +87,7 @@ class BottlePipeline {
 	public $overall_measurement_window = 		false; //MINUTE_IN_SECONDS * 2;
 	public $overall_throttle_request_limit = 	false; //50;
     public $overall_uri_list =                 	false;
+	public $overall_force_pow = 				false;
 	
 	// throttle when number of requests exceeds session per IP count within a specified timeframe
 	public $session_per_ip_enabled = 			false;
@@ -105,6 +106,8 @@ class BottlePipeline {
 	public $pow_data_timeout =					false;
 	public $pow_data_length = 					false;
 	public $pow_difficulty = 					false; // hardcoded; not a setting
+	public $pow_turnstile_site_key =			false;
+	public $pow_turnstile_secret_key = 			false;
 
 	// Exclude
 	public $exclude_matching_enabled = 			false;
@@ -159,6 +162,7 @@ class BottlePipeline {
 		$this->overall_measurement_window = 		BottleUtils::safe_const('BOTTLE_OVERALL_MATCHING_MEASUREMENT_TIME_SECONDS'); //MINUTE_IN_SECONDS * 2;
 		$this->overall_throttle_request_limit = 	BottleUtils::safe_const('BOTTLE_OVERALL_MATCHING_REQUESTS_COUNT'); //50;
 		$this->overall_uri_list =                 	BottleUtils::safe_const('BOTTLE_OVERALL_MATCHING_URLS');
+		$this->overall_force_pow = 					BottleUtils::safe_const('BOTTLE_OVERALL_FORCE_POW'); //0
 		
 		// throttle when number of requests exceeds session per IP count within a specified timeframe
 		$this->session_per_ip_enabled = 			BottleUtils::safe_const('BOTTLE_SESSION_PER_IP_ENABLED');
@@ -177,6 +181,8 @@ class BottlePipeline {
 		$this->pow_data_timeout =					BottleUtils::safe_const('BOTTLE_POW_DATA_TIMEOUT');
 		$this->pow_data_length = 					BottleUtils::safe_const('BOTTLE_POW_DATA_LENGTH');
 		$this->pow_difficulty = 					BottleUtils::safe_const('BOTTLE_POW_DIFFICULTY'); // hardcoded; not a setting
+		$this->pow_turnstile_site_key =				BottleUtils::safe_const('BOTTLE_POW_TURNSTILE_SITE_KEY');
+		$this->pow_turnstile_secret_key =			BottleUtils::safe_const('BOTTLE_POW_TURNSTILE_SECRET_KEY');
 
 		// Exclude
 		$this->exclude_matching_enabled = 			BottleUtils::safe_const('BOTTLE_EXCLUDE_MATCHING_ENABLED');

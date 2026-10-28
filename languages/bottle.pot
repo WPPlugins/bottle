@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv3 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Bottle 0.4.6\n"
+"Project-Id-Version: Bottle 0.4.7\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/bottle\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-21T21:19:41+00:00\n"
+"POT-Creation-Date: 2026-10-27T22:42:41+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.7.1\n"
 "X-Domain: bottle\n"
@@ -49,7 +49,7 @@ msgid "Bot Not Verified"
 msgstr ""
 
 #: admin/bottle-admin-utils.php:666
-#: admin/class-settings.php:78
+#: admin/class-settings.php:79
 #: admin/ui-list-tables.php:144
 msgid "Exclude"
 msgstr ""
@@ -94,6 +94,8 @@ msgstr ""
 
 #: admin/bottle-admin-utils.php:703
 #: admin/ui-list-tables.php:147
+#: admin/ui-settings.php:1102
+#: admin/ui-settings.php:1124
 msgid "PoW"
 msgstr ""
 
@@ -194,9 +196,9 @@ msgstr ""
 #: admin/class-settings.php:41
 #: admin/class-settings.php:50
 #: admin/class-settings.php:60
-#: admin/class-settings.php:70
-#: admin/class-settings.php:81
-#: admin/class-settings.php:92
+#: admin/class-settings.php:71
+#: admin/class-settings.php:82
+#: admin/class-settings.php:93
 #: admin/ui-settings.php:650
 #: admin/ui-settings.php:677
 msgid "Enabled"
@@ -211,7 +213,7 @@ msgstr ""
 #: admin/class-settings.php:43
 #: admin/class-settings.php:53
 #: admin/class-settings.php:63
-#: admin/class-settings.php:73
+#: admin/class-settings.php:74
 msgid "Measurement time (seconds)"
 msgstr ""
 
@@ -261,7 +263,7 @@ msgid "Overall Page Matching Throttle"
 msgstr ""
 
 #: admin/class-settings.php:58
-msgid "Measures a page request rate for a matching URL. This setting is effective when a particular section of a large website (identifable by URL structure) is being scraped by a bot network with rotating IPs. All requests to matching URLs are blocked for all users when this throttle is in effect. We recommend using the Proof-of-Work setting to allow legitimate users to pass."
+msgid "Measures a page request rate for a matching URL. This setting is effective when a particular section of a large website (identifable by URL structure) is being scraped by a bot network with rotating IPs. All requests to matching URLs are blocked for all users when this throttle is in effect. We recommend using the Proof-of-Work setting to allow legitimate users to pass. If a site is being heavily scraped, it is possible to force the PoW for all matching requests."
 msgstr ""
 
 #: admin/class-settings.php:61
@@ -272,125 +274,137 @@ msgstr ""
 msgid "Matching requests count"
 msgstr ""
 
-#: admin/class-settings.php:67
-msgid "404s"
+#: admin/class-settings.php:64
+msgid "Force PoW for all matching requests (overrides count and measurement time)"
 msgstr ""
 
 #: admin/class-settings.php:68
+msgid "404s"
+msgstr ""
+
+#: admin/class-settings.php:69
 msgid "404s of static files can be time-consuming for WordPress to process. This setting blocks IPs of clients that make too many requests for non-existent static resources, throttles IPs of clients that make too many 404 page requests, and throttles rotating IPs that make too many requests for the same URL. This can be restricted to matching URLs only if the \"URLs for matching\" setting is specified; otherwise, leave the setting blank for this to apply to all 404s."
 msgstr ""
 
-#: admin/class-settings.php:71
+#: admin/class-settings.php:72
 msgid "404 requests per IP"
 msgstr ""
 
-#: admin/class-settings.php:72
+#: admin/class-settings.php:73
 msgid "404 requests per URL"
 msgstr ""
 
-#: admin/class-settings.php:74
+#: admin/class-settings.php:75
 msgid "URLs for matching (separated by |)"
 msgstr ""
 
-#: admin/class-settings.php:79
+#: admin/class-settings.php:80
 msgid "Exclusions to prevent false positives or other problems."
 msgstr ""
 
-#: admin/class-settings.php:82
+#: admin/class-settings.php:83
 msgid "Exclude URLs (begins with; separated by |)"
 msgstr ""
 
-#: admin/class-settings.php:83
+#: admin/class-settings.php:84
 msgid "Exclude URLs (contains; separated by |)"
 msgstr ""
 
-#: admin/class-settings.php:84
+#: admin/class-settings.php:85
 msgid "Exclude matching IP addresses (separated by |)"
 msgstr ""
 
-#: admin/class-settings.php:85
+#: admin/class-settings.php:86
 msgid "Exclude Infrastructure IPs (Stripe, Pingdom)"
 msgstr ""
 
-#: admin/class-settings.php:89
+#: admin/class-settings.php:90
 msgid "Proof-of-Work"
 msgstr ""
 
-#: admin/class-settings.php:90
-msgid "A JavaScript-based proof-of-work. When a session or IP hits a throttle condition, Bottle displays a page with a JavaScript proof-of-work process. It will take several seconds for the browser to run the hash functions to solve the puzzle, and the client then stores the solution in a cookie that can be verified by the server. The length of random data string dictates the difficulty of the puzzle, and thus, the amount of delay encountered by visitors to solve the puzzle."
-msgstr ""
-
-#: admin/class-settings.php:93
-msgid "Proof-of-work solution expiration time (seconds)"
+#: admin/class-settings.php:91
+msgid "A JavaScript-based proof-of-work. When a session or IP hits a throttle condition, Bottle displays a page with a JavaScript proof-of-work process. It will take several seconds for the browser to run the hash functions to solve the puzzle, and the client then stores the solution in a cookie that can be verified by the server. The length of random data string dictates the difficulty of the puzzle, and thus, the amount of delay encountered by visitors to solve the puzzle. Optionally, you can use Cloudflare Turnstile as an alternative to the built-in PoW. To enable Turnstile, enter the site key and secret key."
 msgstr ""
 
 #: admin/class-settings.php:94
-msgid "Proof-of-work data timeout (seconds)"
+msgid "Proof-of-work solution expiration time (seconds)"
 msgstr ""
 
 #: admin/class-settings.php:95
+msgid "Proof-of-work data timeout (seconds)"
+msgstr ""
+
+#: admin/class-settings.php:96
 msgid "Length of random data string."
 msgstr ""
 
-#: admin/class-settings.php:99
-msgid "Logging"
+#: admin/class-settings.php:97
+msgid "Cloudflare Turnstile Site Key (optional)"
 msgstr ""
 
-#: admin/class-settings.php:100
-msgid "Logging settings. \"Throttle Logging Enabled\" is recommended, as this logs all throttle-related actions. Note that the \"Request Logging Enabled\" will log all requests to WordPress. It's useful for initial configuration and debugging, but you should leave this off for maximum performance."
+#: admin/class-settings.php:98
+msgid "Cloudflare Turnstile Secret Key (optional)"
 msgstr ""
 
 #: admin/class-settings.php:102
-msgid "Throttle Logging Enabled (recommended)"
+msgid "Logging"
 msgstr ""
 
 #: admin/class-settings.php:103
-msgid "Request Logging Enabled. Leave disabled after setup."
-msgstr ""
-
-#: admin/class-settings.php:104
-msgid "Logging path. Leave blank for default path."
+msgid "Logging settings. \"Throttle Logging Enabled\" is recommended, as this logs all throttle-related actions. Note that the \"Request Logging Enabled\" will log all requests to WordPress. It's useful for initial configuration and debugging, but you should leave this off for maximum performance."
 msgstr ""
 
 #: admin/class-settings.php:105
-msgid "Number of days to keep log files."
+msgid "Throttle Logging Enabled (recommended)"
 msgstr ""
 
 #: admin/class-settings.php:106
+msgid "Request Logging Enabled. Leave disabled after setup."
+msgstr ""
+
+#: admin/class-settings.php:107
+msgid "Logging path. Leave blank for default path."
+msgstr ""
+
+#: admin/class-settings.php:108
+msgid "Number of days to keep log files."
+msgstr ""
+
+#: admin/class-settings.php:109
 msgid "Debug Logging Enabled"
 msgstr ""
 
-#: admin/class-settings.php:204
+#: admin/class-settings.php:207
 msgid "Access Website"
 msgstr ""
 
-#: admin/class-settings.php:205
+#: admin/class-settings.php:208
 #: admin/ui-settings.php:120
 #: admin/ui-settings.php:571
 msgid "Status"
 msgstr ""
 
-#: admin/class-settings.php:206
+#: admin/class-settings.php:209
 msgid "Pending"
 msgstr ""
 
-#: admin/class-settings.php:207
+#: admin/class-settings.php:210
 msgid "Confirming your humanity..."
 msgstr ""
 
-#: admin/class-settings.php:208
+#: admin/class-settings.php:211
 msgid "Done!"
 msgstr ""
 
-#: admin/class-settings.php:209
+#: admin/class-settings.php:212
 msgid "Continue"
 msgstr ""
 
-#: admin/class-settings.php:210
+#: admin/class-settings.php:213
 msgid "An error occurred"
 msgstr ""
 
-#: admin/class-settings.php:211
+#: admin/class-settings.php:214
 msgid "Throttled, please try again in a few minutes"
 msgstr ""
 
@@ -698,72 +712,88 @@ msgstr ""
 msgid "indicates that the bot request's IP address count not be verified against an authoritative list of bot IPs; user agent may be forged, or the IP list may be out-of-date"
 msgstr ""
 
-#: admin/ui-settings.php:1123
+#: admin/ui-settings.php:1104
+msgid "Bottle provides options for a built-in Proof-of-Word (PoW) puzzle and Cloudflare Turnstile."
+msgstr ""
+
+#: admin/ui-settings.php:1109
+msgid "To enable Turnstile, create a Cloudflare account and create a Turnstile widget. Select \"Add widget manually,\" add the host name of the website it will be installed on, and click \"Create.\" Then, copy and paste the site key and secret key into the Bottle Settings tab under \"Proof-of-Work.\" After configuring Turnstile, please click the \"Test Proof-of-Work\" link below, and then click \"Access Website\" to confirm that the Turnstile widget renders correctly."
+msgstr ""
+
+#: admin/ui-settings.php:1114
+msgid "Learn more about Cloudflare Turnstile"
+msgstr ""
+
+#: admin/ui-settings.php:1117
+msgid "Test Proof-of-Work"
+msgstr ""
+
+#: admin/ui-settings.php:1153
 msgid "Not numeric"
 msgstr ""
 
-#: admin/ui-settings.php:1145
+#: admin/ui-settings.php:1175
 msgid "Error: please specify a path outside of wp-content directory"
 msgstr ""
 
-#: admin/ui-settings.php:1160
+#: admin/ui-settings.php:1190
 msgid "Path error"
 msgstr ""
 
-#: admin/ui-settings.php:1227
+#: admin/ui-settings.php:1258
 msgid "Default"
 msgstr ""
 
-#: admin/ui-settings.php:1280
+#: admin/ui-settings.php:1312
 msgid "Error writing Bottle settings file; mu-plugin will not function"
 msgstr ""
 
-#: admin/ui-settings.php:1289
+#: admin/ui-settings.php:1321
 msgid "The Bottle plugin is activated but is not running until settings are enabled and configured."
 msgstr ""
 
-#: admin/ui-settings.php:1290
+#: admin/ui-settings.php:1322
 msgid "Enable Settings"
 msgstr ""
 
 #. translators: number of total throttle actions logged. Example: 12 throttle actions.
-#: admin/ui-settings.php:1362
+#: admin/ui-settings.php:1394
 msgid "%s throttle actions"
 msgstr ""
 
 #. translators: number of throttled requests per second. Example: 12 throttle requests/second.
-#: admin/ui-settings.php:1365
+#: admin/ui-settings.php:1397
 msgid "%s throttle requests/second"
 msgstr ""
 
 #. translators: hour or hours elapsed
-#: admin/ui-settings.php:1371
+#: admin/ui-settings.php:1403
 msgid "%s hour"
 msgid_plural "%s hours"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: minute or minutes elapsed
-#: admin/ui-settings.php:1373
+#: admin/ui-settings.php:1405
 msgid "%s minute"
 msgid_plural "%s minutes"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: second or seconds elapsed
-#: admin/ui-settings.php:1375
+#: admin/ui-settings.php:1407
 msgid "%s second"
 msgid_plural "%s seconds"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: last number of throttle actions recorded over a timeframe, 2: timeframe, 3: start date, 4: end date
-#: admin/ui-settings.php:1379
+#: admin/ui-settings.php:1411
 msgid "Last %1$s throttle actions over %2$s (%3$s - %4$s)"
 msgstr ""
 
 #. translators: number of requests displayed in a list
-#: admin/ui-settings.php:1389
+#: admin/ui-settings.php:1421
 msgid "%s request"
 msgid_plural "%s requests"
 msgstr[0] ""

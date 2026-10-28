@@ -70,39 +70,72 @@ class BottlePow {
             // expire the cookie because it's no longer needed
             /////setcookie($this->get_pow_key(), '', -1, '/');
 
-            $arr = explode('|', $this->cookie);
-            if (sizeof($arr) < 2) {
-                return false;
-            }
-            list($hash, $nonce, $elapsed) = $arr;
-            $data = $this->pipeline->session->get_session_var($this->prefix . '_pow_data');
+            // turnstile implementation
+            if ( $this->pipeline->pow_turnstile_site_key and $this->pipeline->pow_turnstile_secret_key ) {
+                
+                // https://developers.cloudflare.com/turnstile/get-started/server-side-validation/#basic-validation-examples
 
-            if ( $data and $nonce and $hash ) {
-                $str = $data . $nonce;
-                $test = hash('SHA512', $str);
+                $secret = $this->pipeline->pow_turnstile_secret_key;
+                
+                // todo look at $this->pipeline->req->ip
+                $remoteip = $_SERVER['HTTP_CF_CONNECTING_IP'] ??
+                $_SERVER['HTTP_X_FORWARDED_FOR'] ??
+                $_SERVER['REMOTE_ADDR'];
 
-                // make sure the hash matches the desired difficulty
-                $difficult = substr($test,0,$difficulty);
-                BottleUtils::debug_log('checking... ' . $difficult);
-                foreach (str_split($difficult) as $char) {
-                    if ( $char != '0' ) {
-                        BottleUtils::debug_log('* old puzzle or invalid *');
-                        $this->pipeline->record_pow( 'Failed', true ); // throttle:true
-                        return false;
-                    }
-                }
-
-                // make sure the client-computed hash matches ours
-                if ( $test == $hash ) {
+                BottleUtils::debug_log('checking turnstile... ' . $this->cookie);
+                $validation = $this->validateTurnstile( $this->cookie, $secret, $remoteip );
+                if ( $validation['success'] ) {
+                    // success
                     $this->pipeline->session->set_session_var($this->prefix . '_pow_verified', time());
                     $this->pipeline->record_pow( 'Solved', false ); // throttle:false
-                    BottleUtils::debug_log('pow verified for ip: ' . $this->pipeline->req->ip . ' elapsed: ' . $elapsed . ' ms');
+                    BottleUtils::debug_log('turnstile pow token verified for ip: ' . $this->pipeline->req->ip );
                     // all other logging occurs in the pipeline
                     BottleUtils::log( $this->pipeline->req->ip, $this->pipeline->req->user_agent, $this->pipeline->req->is_bot, $this->pipeline->req->is_verified_bot, $this->req->is_verifiable_bot, BOTTLE_REASON_POW_SOLVED, $this->pipeline->req->path );
                     return true;
                 } else {
-                    BottleUtils::debug_log('not verified successfully: ' . $test . ' ' . $hash);
+                    // invalid token show error
+                    BottleUtils::debug_log('* invalid turnstile token *');
                     $this->pipeline->record_pow( 'Failed', true ); // throttle:true
+                    return false;
+                }
+
+            // default built-in PoW implementation
+            } else {
+
+                $arr = explode('|', $this->cookie);
+                if (sizeof($arr) < 2) {
+                    return false;
+                }
+                list($hash, $nonce, $elapsed) = $arr;
+                $data = $this->pipeline->session->get_session_var($this->prefix . '_pow_data');
+
+                if ( $data and $nonce and $hash ) {
+                    $str = $data . $nonce;
+                    $test = hash('SHA512', $str);
+
+                    // make sure the hash matches the desired difficulty
+                    $difficult = substr($test,0,$difficulty);
+                    BottleUtils::debug_log('checking... ' . $difficult);
+                    foreach (str_split($difficult) as $char) {
+                        if ( $char != '0' ) {
+                            BottleUtils::debug_log('* old puzzle or invalid *');
+                            $this->pipeline->record_pow( 'Failed', true ); // throttle:true
+                            return false;
+                        }
+                    }
+
+                    // make sure the client-computed hash matches ours
+                    if ( $test == $hash ) {
+                        $this->pipeline->session->set_session_var($this->prefix . '_pow_verified', time());
+                        $this->pipeline->record_pow( 'Solved', false ); // throttle:false
+                        BottleUtils::debug_log('pow verified for ip: ' . $this->pipeline->req->ip . ' elapsed: ' . $elapsed . ' ms');
+                        // all other logging occurs in the pipeline
+                        BottleUtils::log( $this->pipeline->req->ip, $this->pipeline->req->user_agent, $this->pipeline->req->is_bot, $this->pipeline->req->is_verified_bot, $this->req->is_verifiable_bot, BOTTLE_REASON_POW_SOLVED, $this->pipeline->req->path );
+                        return true;
+                    } else {
+                        BottleUtils::debug_log('not verified successfully: ' . $test . ' ' . $hash);
+                        $this->pipeline->record_pow( 'Failed', true ); // throttle:true
+                    }
                 }
             }
         }
@@ -119,6 +152,13 @@ class BottlePow {
     }
 
     public function write_page( $auto = true ) {
+
+        // test if turnstile is enabled, and if so,
+        // render the turnstile page instead
+        if ( $this->pipeline->pow_turnstile_site_key and $this->pipeline->pow_turnstile_secret_key ) {
+            $this->write_page_turnstile( $auto );
+            return;
+        }
 
         nocache_headers();
 
@@ -274,4 +314,153 @@ class BottlePow {
 </html>
         <?php
     }
+
+    public function write_page_turnstile( $auto = true ) {
+
+        nocache_headers();
+
+        ?>
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+    <title><?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_CONFIRM', 'Confirming your humanity...') ) ?></title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="preconnect" href="https://challenges.cloudflare.com" />
+    <script
+        src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+        async
+        defer
+    ></script>
+    <style>
+        .bottle-logo { color: #276d27 }
+        @media screen and (max-width: 420px) {
+            .bottle-logo {
+                font-size: .85em;
+            }
+        }
+    </style>
+    </head>
+    <body>
+    <div style="display: flex; align-items: center; justify-content: center; height: 100vh;">
+        <div style="width: 100vw; margin: 0 auto; text-align: center;">
+            <pre class="bottle-logo">
+██████╗  ██████╗ ████████╗████████╗██╗     ███████╗
+██╔══██╗██╔═══██╗╚══██╔══╝╚══██╔══╝██║     ██╔════╝
+██████╔╝██║   ██║   ██║      ██║   ██║     █████╗  
+██╔══██╗██║   ██║   ██║      ██║   ██║     ██╔══╝  
+██████╔╝╚██████╔╝   ██║      ██║   ███████╗███████╗
+╚═════╝  ╚═════╝    ╚═╝      ╚═╝   ╚══════╝╚══════╝
+            </pre>
+
+            <?php if ( ! $auto) { ?>
+            <button type="button" data-process><?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_ACCESS', 'Access Website') ) ?></button><br><br>
+            <?php } ?>
+
+            <div style="font-family: sans-serif;">
+                <?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_STATUS', 'Status') ) ?>: <span data-status><?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_PENDING', 'Pending') ) ?></span>
+            </div>
+
+            <div
+                id="turnstile-container"
+                data-sitekey="<?php echo esc_html($this->pipeline->pow_turnstile_site_key) ?>"
+                data-theme="light"
+                data-size="normal"
+                data-callback="onTurnstileSuccess"
+                data-error-callback="onTurnstileError"
+                data-expired-callback="onTurnstileExpired"
+            ></div>
+
+        </div>
+    </div>
+
+    <script>
+
+    const status = document.querySelector('[data-status]');
+
+    function onTurnstileSuccess( token ) {
+        status.innerHTML = `<?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_DONE', 'Done!') ) ?> <a href="<?php echo esc_html($this->pipeline->req->url) ?>"><?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_CONTINUE', 'Continue') ) ?></a><br><br>`;
+        console.log("Turnstile token received:", token);
+        setCookie('<?php echo esc_html($this->get_pow_key()) ?>',`${token}`,5);
+        location.href = `<?php echo esc_html($this->pipeline->req->url) ?>`;
+    }
+
+	function onTurnstileError( errorCode ) {
+		console.error("Turnstile error:", errorCode);
+        status.innerText = `<?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_ERROR', 'An error occurred') ) ?>`;
+	}
+
+	function onTurnstileExpired() {
+		console.warn("Turnstile token expired");
+        status.innerText = `<?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_ERROR', 'An error occurred') ) ?>`;
+	}
+
+    function setCookie(name,value,minutes) {
+        var expires = "";
+        if (minutes) {
+            var date = new Date();
+            date.setTime(date.getTime() + (minutes*60*1000));
+            expires = "; expires=" + date.toUTCString();
+        }
+        document.cookie = name + "=" + (value || "")  + expires + "; path=/";
+    }
+
+    function getCookie(name) {
+        const value = `; ${document.cookie}`;
+        const parts = value.split(`; ${name}=`);
+        if (parts.length === 2) return parts.pop().split(';').shift();
+    }
+
+    if ( getCookie('<?php echo esc_html($this->get_pow_key()) ?>') ) {
+        setCookie('<?php echo esc_html($this->get_pow_key()) ?>', false, -1);
+    }
+    <?php if ( $auto) { ?>
+    window.addEventListener('load', () => {
+    <?php } else { ?>
+    
+    document.querySelector('[data-process]').addEventListener('click', () => {
+    <?php } ?>
+        const widgetId = turnstile.render("#turnstile-container");
+        status.innerHTML = `<?php echo esc_html( BottleUtils::safe_const('BOTTLE_STR_CONFIRM', 'Confirming your humanity...') ) ?><br><br>`;
+    });
+    </script>
+    </body>
+</html>
+        <?php
+    }
+
+    private function validateTurnstile($token, $secret, $remoteip = null) {
+        $url = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+
+        $data = [
+            'secret' => $secret,
+            'response' => $token
+        ];
+
+        if ($remoteip) {
+            $data['remoteip'] = $remoteip;
+        }
+
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => http_build_query($data),
+            CURLOPT_HTTPHEADER => ['Content-Type: application/x-www-form-urlencoded'],
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 10,
+        ]);
+
+        $response = curl_exec($ch);
+        $error = curl_error($ch);
+        curl_close($ch);
+
+        if ($response === false || $error !== '') {
+            return ['success' => false, 'error-codes' => ['internal-error']];
+        }
+
+        return json_decode($response, true);
+
+    }
+
 }

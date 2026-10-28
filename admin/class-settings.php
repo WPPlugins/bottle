@@ -55,12 +55,13 @@ class BottleSettings {
             ],
             'overall_throttle' => [
                 'name'                                          => esc_html__('Overall Page Matching Throttle', 'bottle'),
-                'description'                                   => esc_html__('Measures a page request rate for a matching URL. This setting is effective when a particular section of a large website (identifable by URL structure) is being scraped by a bot network with rotating IPs. All requests to matching URLs are blocked for all users when this throttle is in effect. We recommend using the Proof-of-Work setting to allow legitimate users to pass.', 'bottle'),
+                'description'                                   => esc_html__('Measures a page request rate for a matching URL. This setting is effective when a particular section of a large website (identifable by URL structure) is being scraped by a bot network with rotating IPs. All requests to matching URLs are blocked for all users when this throttle is in effect. We recommend using the Proof-of-Work setting to allow legitimate users to pass. If a site is being heavily scraped, it is possible to force the PoW for all matching requests.', 'bottle'),
                 'settings'                                      => [
                     'overall_matching_enabled'                  => ['default' => 0, 'name' => esc_html__('Enabled', 'bottle'), 'type' => 'toggle'],
                     'overall_matching_urls'                     => ['default' => '', 'name' => esc_html__('Overall matching URLs (separated by |)', 'bottle'), 'type' => 'pipestring'],
                     'overall_matching_requests_count'           => ['default' => 50, 'name' => esc_html__('Matching requests count', 'bottle'), 'type' => 'number'],
                     'overall_matching_measurement_time_seconds' => ['default' => 120, 'name' => esc_html__('Measurement time (seconds)', 'bottle'), 'type' => 'number'],
+                    'overall_force_pow'                         => ['default' => 0, 'name' => esc_html__('Force PoW for all matching requests (overrides count and measurement time)', 'bottle'), 'type' => 'toggle'],
                 ]
             ],
             '404s' => [
@@ -87,12 +88,14 @@ class BottleSettings {
             ],
             'PoW_solved' => [
                 'name'                                          => esc_html__('Proof-of-Work', 'bottle'),
-                'description'                                   => esc_html__('A JavaScript-based proof-of-work. When a session or IP hits a throttle condition, Bottle displays a page with a JavaScript proof-of-work process. It will take several seconds for the browser to run the hash functions to solve the puzzle, and the client then stores the solution in a cookie that can be verified by the server. The length of random data string dictates the difficulty of the puzzle, and thus, the amount of delay encountered by visitors to solve the puzzle.', 'bottle'),
+                'description'                                   => esc_html__('A JavaScript-based proof-of-work. When a session or IP hits a throttle condition, Bottle displays a page with a JavaScript proof-of-work process. It will take several seconds for the browser to run the hash functions to solve the puzzle, and the client then stores the solution in a cookie that can be verified by the server. The length of random data string dictates the difficulty of the puzzle, and thus, the amount of delay encountered by visitors to solve the puzzle. Optionally, you can use Cloudflare Turnstile as an alternative to the built-in PoW. To enable Turnstile, enter the site key and secret key.', 'bottle'),
                 'settings'                                      => [
                     'pow_enabled'                               => ['default' => 0, 'name' => esc_html__('Enabled', 'bottle'), 'type' => 'toggle'],
                     'pow_session_timeout'                       => ['default' => 1200, 'name' => esc_html__('Proof-of-work solution expiration time (seconds)', 'bottle'), 'type' => 'number'],
                     'pow_data_timeout'                          => ['default' => 120, 'name' => esc_html__('Proof-of-work data timeout (seconds)', 'bottle'), 'type' => 'number'],
                     'pow_data_length'                           => ['default' => 4, 'name' => esc_html__('Length of random data string.', 'bottle'), 'type' => 'number'],
+                    'pow_turnstile_site_key'                    => ['default' => '', 'name' => esc_html__('Cloudflare Turnstile Site Key (optional)', 'bottle'), 'type' => 'string'],
+                    'pow_turnstile_secret_key'                  => ['default' => '', 'name' => esc_html__('Cloudflare Turnstile Secret Key (optional)', 'bottle'), 'type' => 'string'],
                 ]
             ],
             'logging' => [

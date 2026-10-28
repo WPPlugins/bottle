@@ -1095,6 +1095,36 @@ sub vcl_deliver {
             'content'   => $content,
             'priority'  => 20,
         ]);
+
+        ob_start();
+        ?>
+        <div>
+            <h2><?php esc_html_e('PoW', 'bottle') ?></h2>
+            <p>
+                <?php echo esc_html__(
+                    "Bottle provides options for a built-in Proof-of-Word (PoW) puzzle and Cloudflare Turnstile."
+                , 'bottle') ?>
+            </p>
+            <p>
+                <?php echo esc_html__(
+                    "To enable Turnstile, create a Cloudflare account and create a Turnstile widget. Select \"Add widget manually,\" add the host name of the website it will be installed on, and click \"Create.\" Then, copy and paste the site key and secret key into the Bottle Settings tab under \"Proof-of-Work.\" After configuring Turnstile, please click the \"Test Proof-of-Work\" link below, and then click \"Access Website\" to confirm that the Turnstile widget renders correctly."
+                , 'bottle') ?>
+            </p>
+            <p>
+                <a href="https://www.cloudflare.com/products/turnstile/" target="_blank"><?php echo esc_html__("Learn more about Cloudflare Turnstile", 'bottle') ?></a>
+            </p>
+            <p>
+                <a href="<?php echo home_url( 'bottle-debug-pow' ) ?>" target="_blank"><?php echo esc_html__("Test Proof-of-Work", 'bottle') ?></a>
+            </p>
+        </div>
+        <?php
+        $content = ob_get_clean();
+        $screen->add_help_tab( [
+            'id'        => 'bottle-pow-help',
+            'title'     => __( 'PoW', 'bottle' ),
+            'content'   => $content,
+            'priority'  => 10,
+        ]);
     }
 
     /**
@@ -1223,10 +1253,12 @@ sub vcl_deliver {
             esc_attr($args['id']),
             esc_attr($value)
         );
-        printf(
-            '<span style="margin-left: 1em; font-size: .8em; color: #555;">' . esc_html__('Default', 'bottle') . ': %s</span>',
-            esc_html( $args['default'] )
-        );
+        if ( $args['default'] ) {
+            printf(
+                '<span style="margin-left: 1em; font-size: .8em; color: #555;">' . esc_html__('Default', 'bottle') . ': %s</span>',
+                esc_html( $args['default'] )
+            );
+        }
     }
     public function number_callback( $args ) {
         $this->field_callback( $args );

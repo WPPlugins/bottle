@@ -4,7 +4,7 @@ Author URI:             https://www.tecture.com
 Requires at least:      6.7
 Requires PHP:           7.4
 Tested up to:           7.1
-Stable tag:             0.4.6
+Stable tag:             0.4.7
 License:                GPLv3 or later
 License URI:            https://www.gnu.org/licenses/gpl-3.0.html
 Tags:                   bot, security, firewall, throttle
@@ -33,7 +33,7 @@ It works by performing a variety of checks on each HTTP request made to WordPres
 
 - **Exclusions.** Bottle can exclude certain URLs, IP addresses, or infrastructure (such as Stripe and Pingdom) from processing to prevent false positives.
 
-When a client is throttled, Bottle can outright throttle it with a 429 response, or can serve a JavaScript-based cryptographic puzzle. If a client is legitimate, it will automatically compute the puzzle's solution and submit it to the server for verification. (No user input is required.) After it has proven its human-ness, Bottle will permit that user entry to the site. At the moment, some bots, but not all, will solve these puzzles.
+When a client is throttled, Bottle can outright throttle it with a 429 response, or can serve either a built-in JavaScript-based cryptographic puzzle, or a Cloudflare Turnstile widget. If a client is legitimate, it will automatically compute the puzzle's solution and submit it to the server for verification. After the client has proven its human-ness, Bottle will permit that user entry to the site. At the moment, some bots, but not all, will solve these puzzles.
 
 When a throttle condition is reached, Bottle terminates WordPress processing, which substantially reduces server load when under attack. Throttles end automatically at the end of their respective measurement windows.
 
@@ -89,6 +89,10 @@ Today, we run it on all of our sites. We find it protects them while minimizing 
 16. The Proof-of-Work presented to throttled clients.
 
 == Changelog ==
+
+= 0.4.7 =
+* New feature: Added support for Turnstile widget as an alternative to built-in PoW
+* New feature: Added setting to force PoW for overall throttle (to help guard against particularly aggressive scrapers)
 
 = 0.4.6 =
 * Fixed php error when rebuilding IP address validation lists during upgrade
