@@ -38,8 +38,9 @@ class BottleTestRequestPerIPRequestRate extends BottleTestRequestPre404 {
             $remaining = 0;
             $elapsed = 0;
 
-            $count = BottleUtils::count_get( $this->pipeline->prefix . '_ip_rate_' . $this->pipeline->req->ip );
-            $start = BottleUtils::time_get( $this->pipeline->prefix . '_ip_rate_' . $this->pipeline->req->ip . '_measurement' );
+            // the count and the time its window started, fetched together in one cache round trip
+            $key = $this->pipeline->prefix . '_ip_rate_' . $this->pipeline->req->ip;
+            [ $count, $start ] = BottleUtils::data_get_multiple( [ $key, $key . '_measurement' ] );
 
             $remaining = (intval($start) + $this->pipeline->rate_per_ip_measurement_window) - time();
 

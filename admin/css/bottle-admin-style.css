@@ -1,32 +1,828 @@
-.bottle-logo { color: #276d27 }
+/* ----- status tab ----- */
 
-/* --- three columns on status tab --- */
+/* design tokens: css custom properties (variables) shared by the redesigned header and tab
+   panels, used below as var(--bottle-...). Defined on these two containers rather than :root so
+   they can't affect the rest of wp-admin */
+.bottle-header,
+.bottle-tabs__panels,
+#bottle-filter-dialog {
+  --bottle-ink: #101927;
+  --bottle-ink-2: #3c4655;
+  --bottle-muted: #5b6573;
+  --bottle-line: #dfe3e8;
+  --bottle-line-soft: #eceff3;
+  --bottle-surface: #ffffff;
+  --bottle-surface-2: #f6f7f9;
+  --bottle-ok: #1f7a4d;
+  --bottle-ok-bg: #e8f4ee;
+  --bottle-warn: #a15c07;
+  --bottle-warn-bg: #fdf3e2;
+  --bottle-crit: #b42318;
+  --bottle-crit-bg: #fdecea;
+  --bottle-info: #2f5d8a;
+  --bottle-info-bg: #eaf1f8;
+  --bottle-radius: 8px;
+  --bottle-shadow: 0 1px 2px rgba(16, 25, 39, 0.06), 0 1px 3px rgba(16, 25, 39, 0.04);
+}
 
-.bottle-stats-flex {
+#status {
+  color: var(--bottle-ink);
   font-size: 13px;
-  padding: 0px;
-  display: flex;
-  flex-direction: row;
-  gap: 1em;
 }
 
-.bottle-stats-box {
-  border: 2px solid #8ca584; border-radius: 4px; background-color: #fff;
-  flex-grow: 1;
-  padding: 0.8em;
+#status.active {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
+
+#status code {
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bottle-surface-2);
+  border: 1px solid var(--bottle-line-soft);
+}
+
+.bottle-eyebrow {
+  /* fixed height so showing/hiding the ajax spinner never changes the line box */
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 16px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bottle-muted);
+}
+.bottle-eyebrow .bottle-spinner {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+/* -- tab panel headers (every tab except status, which has the posture banner) -- */
+.bottle-panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin: 0 0 16px;
+  padding: 18px 20px;
+  background: var(--bottle-surface);
+  border: 1px solid var(--bottle-line);
+  border-radius: var(--bottle-radius);
+  box-shadow: var(--bottle-shadow);
+  color: var(--bottle-ink);
+}
+.bottle-panel-header__text {
+  min-width: 0;
+}
+.wrap .bottle-panel-header__title {
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--bottle-ink);
+}
+.bottle-panel-header__desc {
+  margin: 6px 0 0;
+  max-width: 90ch;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--bottle-ink-2);
+}
+.bottle-panel-header__actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 2px;
+}
+@media screen and (max-width: 600px) {
+  .bottle-panel-header {
+    flex-direction: column;
+    padding: 16px;
+  }
+  .wrap .bottle-panel-header__title { font-size: 18px; }
+}
+
+/* docs tab code samples */
+#docs pre {
+  overflow-x: auto;
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  background: var(--bottle-surface-2);
+  border: 1px solid var(--bottle-line-soft);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+#docs pre mark {
+  background: #e8f4ee;
+  color: inherit;
+}
+
+/* -- posture banner -- */
+.bottle-hero {
+  --tone: var(--bottle-ok);
+  --tone-bg: var(--bottle-ok-bg);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 20px;
+  padding: 22px 24px;
+  background: var(--bottle-surface);
+  border: 1px solid var(--bottle-line);
+  border-left: 4px solid var(--tone);
+  border-radius: var(--bottle-radius);
+  box-shadow: var(--bottle-shadow);
+}
+.bottle-hero.is-warning { --tone: var(--bottle-warn); --tone-bg: var(--bottle-warn-bg); }
+.bottle-hero.is-critical { --tone: var(--bottle-crit); --tone-bg: var(--bottle-crit-bg); }
+
+.bottle-hero__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  color: var(--tone);
+  background: var(--tone-bg);
+}
+.bottle-hero__title {
+  margin: 4px 0 4px;
+  padding: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--bottle-ink);
+}
+.bottle-hero__desc {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--bottle-ink-2);
+  line-height: 1.5;
+}
+.bottle-hero__meta {
+  display: flex;
+  margin: 0;
+  border-left: 1px solid var(--bottle-line-soft);
+}
+.bottle-hero__meta > div {
+  padding: 0 20px;
+  min-width: 80px;
+}
+.bottle-hero__meta > div + div {
+  border-left: 1px solid var(--bottle-line-soft);
+}
+.bottle-hero__meta dt {
+  font-size: 11px;
+  color: var(--bottle-muted);
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+.bottle-hero__meta dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  /* tabular-nums: every digit has the same width, so changing numbers don't jiggle */
+  font-variant-numeric: tabular-nums;
+}
+
+/* -- cards -- */
+.bottle-card {
+  background: var(--bottle-surface);
+  border: 1px solid var(--bottle-line);
+  border-radius: var(--bottle-radius);
+  box-shadow: var(--bottle-shadow);
+  padding: 18px 20px;
+}
+.bottle-card--muted {
+  background: var(--bottle-surface-2);
+  box-shadow: none;
+}
+.bottle-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.bottle-card__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--bottle-ink);
+}
+.bottle-card__note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--bottle-muted);
+}
+.bottle-card--muted .bottle-card__header { margin-bottom: 6px; }
+
+/* live indicator */
+.bottle-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bottle-ok);
+}
+.bottle-live::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 0 rgba(31, 122, 77, 0.45);
+  animation: bottle-pulse 2s ease-out infinite;
+}
+@keyframes bottle-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(31, 122, 77, 0.45); }
+  70% { box-shadow: 0 0 0 6px rgba(31, 122, 77, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(31, 122, 77, 0); }
+}
+/* auto-refresh paused (paging or an expanded row): muted text with a pause glyph */
+.bottle-live.is-paused {
+  color: var(--bottle-muted, #5b6573);
+}
+.bottle-live.is-paused::before {
+  width: 2px;
+  height: 8px;
+  border-radius: 0;
+  background: transparent;
+  border-left: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  box-shadow: none;
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bottle-live::before { animation: none; }
+}
+/* Pause / Resume button beside the live indicator */
+.bottle-panel-header__actions .bottle-live-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  vertical-align: middle;
+}
+.bottle-live-toggle .dashicons {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 1;
+}
+.bottle-live-toggle[aria-pressed="true"] {
+  border-color: var(--bottle-ok, #1f7a4d);
+  color: var(--bottle-ok, #1f7a4d);
+}
+
+/* -- KPI tiles -- */
+.bottle-kpis {
+  display: grid;
+  /* minmax(0, 1fr) instead of 1fr: equal columns that may shrink below their content's width,
+     so one long value can't push the other tiles wider */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--bottle-line-soft);
+  border-radius: 6px;
+  margin-bottom: 10px;
+}
+.bottle-kpi {
+  padding: 12px 14px;
+  min-width: 0;
+}
+.bottle-kpi + .bottle-kpi {
+  border-left: 1px solid var(--bottle-line-soft);
+}
+.bottle-kpi__label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bottle-muted);
+  margin-bottom: 6px;
+}
+.bottle-kpi__value {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--bottle-ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.bottle-kpi__value--mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+#bottle-stats-rate.is-elevated { color: var(--bottle-warn); }
+#bottle-stats-rate.is-high { color: var(--bottle-crit); }
 
 #bottle-stats-timeframe {
   font-size: 11px;
-  color: #999;
-  padding-top: 0.5em;
+}
+
+.bottle-chart {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--bottle-line-soft);
+}
+.bottle-chart__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bottle-ink-2);
+  margin-bottom: 4px;
+}
+
+/* fixed hover readout under the 24-hour chart (replaces plotly's hover box) */
+.bottle-chart__readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  min-height: 22px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--bottle-surface-2, #f6f7f9);
+  font-size: 12px;
+  color: var(--bottle-muted, #5b6573);
+  font-variant-numeric: tabular-nums;
+  transition: background-color 120ms ease;
+}
+.bottle-chart__readout.is-hovering {
+  background: var(--bottle-info-bg, #eaf1f8);
+}
+.bottle-readout__time {
+  margin-right: auto;
+  white-space: nowrap;
+}
+/* the numbers stay together, on the time's line when there's room, otherwise all on the next
+   line; the per-second value only drops below them as a last resort on very narrow screens */
+.bottle-readout__values {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+.bottle-readout__values > span {
+  white-space: nowrap;
+}
+.bottle-readout__value {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--bottle-ink, #101927);
+}
+/* hovered hour above the 24-hour average: match the chart's marker colors */
+.bottle-chart__readout.is-elevated .bottle-readout__value { color: #b45309; }
+.bottle-chart__readout.is-high .bottle-readout__value { color: var(--bottle-crit, #b42318); }
+/* the chart itself is clickable with a mouse (plotly sets its own cursor on this layer) */
+.bottle-chart--clickable .nsewdrag {
+  cursor: pointer !important;
+}
+.bottle-readout__sub {
+  padding-left: 8px;
+  border-left: 1px solid var(--bottle-line, #dfe3e8);
+}
+
+/* -- system checks -- */
+.bottle-checks {
+  margin: 0 -20px -18px;
+  padding: 0;
+  list-style: none;
+}
+.bottle-check {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  padding: 14px 20px;
+  border-top: 1px solid var(--bottle-line-soft);
+}
+.bottle-check__main {
+  min-width: 0;
+}
+.bottle-check__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--bottle-ink);
+  margin-bottom: 3px;
+}
+#status .bottle-check__ip {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bottle-info);
+  background: var(--bottle-info-bg);
+  border-color: transparent;
+}
+.bottle-check__detail {
+  color: var(--bottle-muted);
+  line-height: 1.55;
+  max-width: 80ch;
+}
+
+/* -- status pills -- */
+.bottle-pill {
+  --tone: var(--bottle-muted);
+  --tone-bg: var(--bottle-surface-2);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--tone);
+  background: var(--tone-bg);
+}
+.bottle-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.bottle-pill.is-ok { --tone: var(--bottle-ok); --tone-bg: var(--bottle-ok-bg); }
+.bottle-pill.is-warning { --tone: var(--bottle-warn); --tone-bg: var(--bottle-warn-bg); }
+.bottle-pill.is-critical { --tone: var(--bottle-crit); --tone-bg: var(--bottle-crit-bg); }
+.bottle-pill.is-neutral { --tone: var(--bottle-info); --tone-bg: var(--bottle-info-bg); }
+
+/* -- status tab responsive -- */
+@media screen and (max-width: 960px) {
+  .bottle-hero {
+    grid-template-columns: auto 1fr;
+  }
+  .bottle-hero__meta {
+    grid-column: 1 / -1;
+    border-left: 0;
+    border-top: 1px solid var(--bottle-line-soft);
+    padding-top: 14px;
+  }
+  .bottle-hero__meta > div:first-child { padding-left: 0; }
+  .bottle-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bottle-kpi:nth-child(3) { border-left: 0; }
+  .bottle-kpi:nth-child(n+3) { border-top: 1px solid var(--bottle-line-soft); }
+}
+@media screen and (max-width: 600px) {
+  .bottle-hero {
+    grid-template-columns: 1fr;
+    padding: 18px;
+  }
+  .bottle-hero__icon { width: 44px; height: 44px; }
+  .bottle-hero__title { font-size: 19px; }
+  .bottle-hero__meta > div { padding: 0 12px; min-width: 0; }
+  .bottle-kpis {
+    grid-template-columns: 1fr;
+  }
+  .bottle-kpi + .bottle-kpi { border-left: 0; border-top: 1px solid var(--bottle-line-soft); }
+  .bottle-check { flex-direction: column; gap: 8px; }
+}
+
+/* ----- table filters (log, uas, paths, ips), in the top tablenav beside the pagination ----- */
+/* core gives .tablenav a fixed 30px height and floats; once the filters take up a line they need
+   to wrap, so lay the top tablenav out as a wrapping row with the pagination pushed right */
+.bottle-tabs__panels .tablenav.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  height: auto;
+}
+.bottle-tabs__panels .tablenav.top > .clear,
+.bottle-tabs__panels .tablenav .bulkactions {
+  display: none; /* no bulk actions on these tables; the empty wrapper would add a gap */
+}
+.bottle-tabs__panels .tablenav.top .tablenav-pages {
+  margin: 0 0 0 auto;
+  float: none;
+}
+.bottle-filters.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  float: none;
+  padding: 0;
+  overflow: visible;
+}
+/* core's own heights: 30px fields, dropdowns and buttons */
+.bottle-filters input[type="search"],
+.bottle-filters select,
+.bottle-filters .button {
+  box-sizing: border-box;
+  min-height: 30px;
+  height: 30px;
+  margin: 0;
+  float: none;
+}
+.bottle-filters input[type="search"] {
+  width: 9.5rem;
+  padding: 0 8px;
+  line-height: 28px;
+}
+.bottle-filters .bottle-filters__text--ua,
+.bottle-filters .bottle-filters__text--path {
+  width: 11.5rem;
+}
+.bottle-filters select {
+  max-width: 12.5rem;
+  line-height: 28px;
+}
+.bottle-filters .bottle-filters__clear {
+  margin-left: 2px;
+}
+.bottle-filters .bottle-filters__clear[hidden] {
+  display: none;
+}
+/* core hides top tablenav actions on small screens; keep the filters, one per line */
+@media screen and (max-width: 782px) {
+  .bottle-tabs__panels .tablenav.top .bottle-filters.actions {
+    display: flex;
+    width: 100%;
+    margin: 0 0 6px;
+  }
+  .bottle-filters input[type="search"],
+  .bottle-filters .bottle-filters__text--ua,
+  .bottle-filters .bottle-filters__text--path,
+  .bottle-filters select {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+    height: 40px;
+    min-height: 40px;
+  }
+  .bottle-filters .button {
+    height: 40px;
+    min-height: 40px;
+  }
+}
+
+/* ----- bot category tags, before a bot's user agent in the tables -----
+   neutral by default; only security scanners (amber) and malicious tools (red) are coloured, so
+   the colour itself flags the ones worth a look */
+.bottle-bot-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 6px;
+  padding: 1px 7px 1px 5px;
+  border-radius: 999px;
+  background: #eef1f4;
+  color: #3c4655;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  /* centres the pill on the text beside it, with or without its label (measured in the tables
+     and the popup); 1px sat it 2px high */
+  vertical-align: -1px;
+}
+.bottle-bot-tag__icon {
+  flex: none;
+  display: block;
+}
+/* the tags are clickable (they set the bot type filter): instead of the underline the other
+   clickable values get, a ring in the tag's own colour on hover and keyboard focus */
+.bottle-bot-tag.bottle-popup-filter:hover,
+.bottle-bot-tag.bottle-popup-filter:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1.5px currentColor;
+}
+/* colour by level of concern (BottleAdminUtils::bot_category_concern); neutral is the default above */
+.bottle-bot-tag--low {
+  background: #e8f4ee;
+  color: #1f7a4d;
+}
+.bottle-bot-tag--caution {
+  background: #fdf3e2;
+  color: #a15c07;
+}
+.bottle-bot-tag--high {
+  background: #fdecea;
+  color: #b42318;
+}
+.bottle-bot-verified {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.bottle-bot-verified.is-verified {
+  color: #1f5fa8;
+}
+.bottle-bot-verified.is-unverified {
+  color: #a15c07;
+}
+/* filtering by bot type: the type's pill before its name (clicking it filters the open tab) */
+#bottle-filter-dialog .bottle-dialog__type {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  vertical-align: 0;
+}
+#bottle-filter-dialog .bottle-dialog__type .bottle-bot-tag {
+  margin-right: 0;
+}
+/* filtering by user agent: the bot's tag and name on their own line under the title */
+#bottle-filter-dialog .bottle-dialog__bot {
+  display: flex;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+/* below 1500px the tables cut every column down (see .bottlelist td above), so the tag shrinks
+   to its icon to leave room for the bot's name; the category stays in its tooltip */
+@media screen and (max-width: 1500px) {
+  .bottlelist .bottle-bot-tag {
+    padding: 2px;
+    margin-right: 4px;
+  }
+  .bottlelist .bottle-bot-tag > span {
+    display: none;
+  }
+}
+
+/* ----- metrics heatmap step legends (replace plotly colorbars) ----- */
+.bottle-heat-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 12px 0 4px;
+}
+.bottle-heat-legend:empty {
+  display: none;
+}
+.bottle-heat-legend__group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.bottle-heat-legend__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #3c4655;
+}
+.bottle-heat-legend__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bottle-heat-legend__steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 11px;
+  color: #5b6573;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bottle-heat-legend__swatch {
+  width: 16px;
+  height: 10px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(16, 25, 39, 0.08);
+}
+
+/* heatmap hover tooltip (replaces plotly's hover label) */
+.bottle-heat-tip {
+  position: fixed;
+  z-index: 100000;
+  min-width: 200px;
+  max-width: min(340px, calc(100vw - 16px));
+  padding: 12px 14px;
+  background: #ffffff;
+  border: 1px solid #dfe3e8;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(16, 25, 39, 0.14), 0 1px 3px rgba(16, 25, 39, 0.08);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: #101927;
+  pointer-events: none;
+}
+.bottle-heat-tip[hidden] {
+  display: none;
+}
+/* throttle cells: where a mouse click leads */
+.bottle-heat-tip__hint {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #5b6675;
+}
+.bottle-heat-tip__title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+/* row tooltip: the bot type in full, then the row's whole name */
+.bottle-heat-tip__type {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #5b6573;
+}
+.bottle-heat-tip__full {
+  margin: 6px 0 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #5b6573;
+  overflow-wrap: anywhere;
+}
+.bottle-heat-tip__type + .bottle-heat-tip__value {
+  margin-top: 10px;
+}
+.bottle-heat-tip__time {
+  margin: 3px 0 10px;
+  font-size: 12px;
+  color: #5b6573;
+}
+.bottle-heat-tip__value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #eceff3;
+  font-size: 12px;
+  color: #5b6573;
+}
+.bottle-heat-tip__value strong {
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1;
+  color: #101927;
+  font-variant-numeric: tabular-nums;
+}
+.bottle-heat-tip .bottle-heat-legend__swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
 }
 
 /* -- requests tab request list -- */
 
-/* increase http request column width for Requests tab */
+/* Requests tab column widths. The list tables use a fixed layout, which otherwise gives every
+   column the same width: too much for the short ones (time, bot, action, PoW) and too little for
+   the user agent, path and the Exclude / Session / Request checks. The short columns get set
+   widths; the rest share what's left */
 .bottlelist > thead > tr > th#req_ip {
-  width: 25ch;
+  width: 17ch;
+}
+/* the checks: wide enough for their longest name ("Infrastructure:") on one line */
+#requests .bottlelist > thead > tr > th#exclude,
+#requests .bottlelist > thead > tr > th#session,
+#requests .bottlelist > thead > tr > th#request {
+  width: 8.5em;
+}
+#requests .bottlelist > thead > tr > th#time {
+  width: 6.5em;
+}
+/* the type icon and the bot's name share this column */
+#requests .bottlelist > thead > tr > th#bot {
+  width: 9em;
+}
+#requests .bottlelist > thead > tr > th#action {
+  width: 7em;
+}
+/* with 10 columns there's no room for the pill labels on this tab at any width: icon only (the
+   category is in its tooltip) before the bot's name, as the other tables do below 1500px */
+#requests .bottlelist .bottle-bot-tag {
+  padding: 2px;
+}
+#requests .bottlelist .bottle-bot-tag > span {
+  display: none;
+}
+#requests .bottlelist > thead > tr > th#pow {
+  width: 6em;
+}
+#requests .bottlelist td.column-ua,
+#requests .bottlelist td.column-path {
+  overflow-wrap: anywhere;
+}
+
+/* Exclude / Session / Request / PoW checks: one line each; a line too long for the column wraps
+   with a hanging indent, so each check still reads as one item */
+.bottle-check-line {
+  padding-left: 1em;
+  text-indent: -1em;
+  /* wrap between words only: core lets table text break mid-word ("Authenticate|d") */
+  overflow-wrap: normal;
 }
 
 /* -- responsive rules for when table row is expanded */
@@ -36,14 +832,6 @@
 
 .bottlelist tr.is-expanded > th {
   overflow: unset !important;
-}
-
-.bottlelist tr.is-expanded > td {
-  max-width: 50vw;
-}
-
-.bottlelist tr.is-expanded > td > div {
-  max-width: 50vw;
 }
 
 @media screen and (max-width: 1500px) {
@@ -67,38 +855,186 @@
     white-space: nowrap;
   }
 }
-@media screen and (max-width: 600px) {
-  .bottle-stats-flex {
-    flex-direction: column;
-  }
-  .bottle-stats-box {
-    margin: 0px !important;
-  }
+
+/* phones (iOS Safari especially) enlarge the text of blocks they judge to hold a lot of it: an
+   expanded row with a long user agent or path came out several sizes bigger than the rows
+   around it. Keep the sizes as written; wp-admin doesn't set this itself */
+.bottle-tabs__panels,
+.bottle-dialog,
+.bottlelist,
+#bottle_dashboard_widget {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
-@media screen and (max-width: 420px) {
-  .bottle-logo {
-    font-size: .85em;
-  }
+
+/* an expanded row (small screens, where core stacks a row's cells) has the whole width to
+   itself, so show its text in full, wrapping long values, instead of the narrow truncated
+   columns above. These selectors outrank the .bottlelist td / td div rules in the 1500px block */
+.bottlelist tr.is-expanded td,
+.bottlelist tr.is-expanded td div {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  /* break-word is the older spelling of the same thing, for browsers without "anywhere" */
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+/* whatever still can't wrap scrolls sideways inside its own cell. Left visible, it pushed the
+   table wider than its box: the whole page then scrolled sideways and the row's toggle arrow
+   (at the table's right edge) ended up off screen */
+.bottlelist tr.is-expanded td {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+.bottlelist tr.is-expanded td .bottle-check-line {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/* ----- turnstile verify (settings tab) ----- */
+/* its own row under the secret key (added by bottle-turnstile.js); the widget and status appear
+   below the button once it's clicked */
+/* the label stays level with the button when the widget and status open up below it */
+.bottle-tabs__panels .bottle-settings-box .form-table tr.bottle-turnstile-verify th {
+  vertical-align: top;
+}
+.bottle-turnstile-verify .description {
+  margin-top: 6px;
+}
+.bottle-turnstile-result {
+  margin-top: 12px;
+}
+.bottle-turnstile-result[hidden] {
+  display: none;
+}
+/* turnstile's "normal" widget is 300x65; the space is kept while it loads so the status below
+   doesn't jump. An empty container (before rendering, or after an error) takes no space */
+.bottle-turnstile-widget:not(:empty) {
+  min-height: 65px;
+  margin-bottom: 8px;
+}
+.bottle-turnstile-status {
+  max-width: 40em;
+  line-height: 1.5;
 }
 
 /* ----- settings box ----- */
+/* card style shared with the status tab; the dashboard widget keeps the plain box */
 .bottle-settings-box {
   border: 2px solid #8ca584; border-radius: 4px; margin-bottom: 0.8em; padding: 0.8em;
   background-color: #fff;
 }
+/* the dashboard widget is already a card (wp's postbox), so its box gets no border of its own and
+   the chart lines up with the View links under it */
+#bottle_dashboard_widget .bottle-settings-box {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin-bottom: 12px;
+}
+/* the widget is too narrow to rely on the readout fitting one line (it did for some hours and not
+   others, so the box changed height on hover): always put the time on its own line */
+#bottle_dashboard_widget .bottle-readout__time {
+  flex: 0 0 100%;
+  margin-right: 0;
+}
+.bottle-tabs__panels .bottle-settings-box {
+  margin: 0 0 16px;
+  padding: 18px 20px;
+  background: #ffffff;
+  border: 1px solid #dfe3e8;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(16, 25, 39, 0.06), 0 1px 3px rgba(16, 25, 39, 0.04);
+  color: #101927;
+}
+.bottle-tabs__panels .bottle-settings-box h2 {
+  margin: 0;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #101927;
+}
+.bottle-tabs__panels .bottle-settings-box > h2 {
+  margin-bottom: 8px;
+}
+.bottle-tabs__panels .bottle-settings-box > p,
+.bottle-settings-box__desc {
+  margin: 6px 0 0;
+  max-width: 90ch;
+  line-height: 1.55;
+  color: #5b6573;
+}
 
 .bottle-flex-header {
   display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 26px;
+}
+.bottle-flex-header__aside {
+  margin-left: auto;
 }
 
-/* per-setting throttle stats */
+/* setting rows: divided list, like the status tab's system checks */
+.bottle-tabs__panels .bottle-settings-box .form-table {
+  margin: 14px 0 -6px;
+  border-top: 1px solid #eceff3;
+}
+.bottle-tabs__panels .bottle-settings-box .form-table tr + tr > th,
+.bottle-tabs__panels .bottle-settings-box .form-table tr + tr > td {
+  border-top: 1px solid #eceff3;
+}
+.bottle-tabs__panels .bottle-settings-box .form-table th {
+  width: 240px;
+  padding: 14px 16px 14px 0;
+  font-weight: 600;
+  color: #3c4655;
+  vertical-align: middle;
+}
+.bottle-tabs__panels .bottle-settings-box .form-table td {
+  padding: 10px 0;
+  vertical-align: middle;
+}
+
+/* per-setting throttle count, styled as a status pill in the section's own color */
 .bottle-stat-tracker {
-  font-weight: bold;
-  border: 2px solid;
-  padding: 10px;
-  margin-top: -1em;
-  margin-bottom: 0em;
-  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: rgba(16, 25, 39, 0.05);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.bottle-stat-tracker::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+@media screen and (max-width: 782px) {
+  .bottle-tabs__panels .bottle-settings-box .form-table th {
+    width: auto;
+    padding: 12px 0 4px;
+  }
+  .bottle-tabs__panels .bottle-settings-box .form-table td {
+    padding: 0 0 12px;
+  }
+  .bottle-tabs__panels .bottle-settings-box .form-table tr + tr > td {
+    border-top: 0;
+  }
 }
 /* ----- end settings box ----- */
 
@@ -154,44 +1090,115 @@
   transform: translateX(32px);
 }
 
-/* ----- tabs ----- */
+/* ----- page header + tabs ----- */
 
-.bottle-btn {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 10px;
-  cursor: pointer;
-  background: transparent;
-  outline: transparent;
-  border: transparent;
-  color: #101927;
-  transition: 300ms all ease-in-out;
-  margin-left: 0.25em;
-  margin-right: 0.25em;
+.bottle-header {
+  margin: 16px 0 0;
+  background: var(--bottle-surface);
+  border: 1px solid var(--bottle-line);
+  border-radius: var(--bottle-radius);
+  box-shadow: var(--bottle-shadow);
+  color: var(--bottle-ink);
 }
-@media only screen and (max-width: 576px) {
-  .bottle-btn {
-    padding: 10px 8px;
+.bottle-header__brand {
+  /* logo with its tagline directly beneath, as one lockup */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 18px 20px 16px;
+}
+/* the original green ascii logo, in the header card */
+.bottle-logo { color: #276d27 }
+.bottle-header .bottle-logo {
+  flex-shrink: 0;
+  margin: 0;
+  line-height: 1.15;
+  overflow: hidden;
+}
+/* the logo is 51 monospace characters wide (about 0.6em each). On a phone, size the text from the
+   screen width so the whole logo fits inside the card: 64px covers the page and card padding */
+@media screen and (max-width: 600px) {
+  .bottle-header .bottle-logo {
+    font-size: min(1em, calc((100vw - 64px) / 33));
   }
 }
-.bottle-btn.active {
-  color: #276d27;
+.bottle-header__tagline {
+  padding-left: 2px;               /* optical alignment with the first ascii column */
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bottle-muted);
+}
+.bottle-tabs {
+  border-top: 1px solid var(--bottle-line-soft);
+  padding: 0 10px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.bottle-tabs__pills {
+  display: flex;
+  gap: 2px;
+}
+
+.bottle-btn {
   position: relative;
+  margin: 0;
+  padding: 12px 12px 13px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--bottle-muted, #5b6573);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+.bottle-btn:hover {
+  color: var(--bottle-ink, #101927);
+}
+.bottle-btn:focus-visible {
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px var(--bottle-info, #2f5d8a);
+}
+.bottle-btn.active {
+  color: var(--bottle-ink, #101927);
+  font-weight: 600;
 }
 .bottle-btn.active::after {
   content: "";
-  width: 100%;
-  height: 2px;
-  background-color: #276d27;
   position: absolute;
-  bottom: -2px;
-  left: 0;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background-color: var(--bottle-ink, #101927);
 }
 
-.bottle-tabs__pills {
-  width: fit-content;
-  border-bottom: 2px solid rgba(16, 25, 39, 0.2);
+@media only screen and (max-width: 600px) {
+  .bottle-header__brand {
+    flex-wrap: wrap;
+    padding: 14px 16px 12px;
+  }
+  .bottle-header__tagline { font-size: 10px; letter-spacing: 0.06em; }
+  /* tabs stack in rows of three instead of scrolling sideways */
+  .bottle-tabs { padding: 4px; overflow-x: visible; }
+  .bottle-tabs__pills {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .bottle-btn { padding: 10px 6px; text-align: center; border-radius: 6px; }
+  /* a filled tab instead of the underline, which reads poorly in a grid */
+  .bottle-btn.active { background: var(--bottle-surface-2, #f6f7f9); }
+  .bottle-btn.active::after { display: none; }
 }
+
 .bottle-tabs__panels {
   padding: 20px 0;
 }
@@ -266,100 +1273,306 @@
 
 /* ------ modal ------ */
 
-#bottle-filter-dialog:modal {
-  background-color: #fff;
-  border: 2px solid #276d27;
-  border-radius: 5px;
-  overscroll-behavior: contain;
-}
-
-#bottle-filter-dialog::backdrop {
-  overflow: hidden;
-	overscroll-behavior: contain;
-}
-
+/* ----- log entries popup -----
+   sized to its rows, up to the screen: the header stays put and only the body scrolls.
+   Scoped by id so wp-admin's `.wrap h2` and table styles can't override it */
 #bottle-filter-dialog {
-  max-width: 600px;
-  min-width: 50vw;
-  height: 50vh;
-  overscroll-behavior: contain;
-  padding: 0px;
-}
-
-#bottle-filter-dialog-data {
-  height: 100%; /* have content fill modal so we can't click inside the modal to close it */
-}
-
-.bottle-modal-center {
-  display: flex;
-  height: 100%;
-  width: 100%;
-  align-items: center;
-  justify-content: center;
+  box-sizing: border-box;
+  width: min(1100px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--bottle-line);
+  border-radius: 12px;
+  background: var(--bottle-surface);
+  color: var(--bottle-ink);
+  box-shadow: 0 12px 40px rgba(16, 25, 39, 0.22);
   overflow: hidden;
   overscroll-behavior: contain;
 }
-
-.bottle-modal-center.hide {
-  display: none !important;
+/* only while open: setting display on a closed <dialog> would show it */
+#bottle-filter-dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
-
-/* for centering close button */
-.bottle-modal-header {
-  position: absolute;
-  z-index: 1;
-  right: 21px;
+#bottle-filter-dialog::backdrop {
+  background: rgba(16, 25, 39, 0.45);
 }
-
-#bottle-filter-dialog .bottle-close {
-  position: fixed;
-  background-color: #276d27;
-  color: #fff;
-  border: 0px;
-  border-radius: 5px;
-  margin: 5px 5px 0px 0px;
+#bottle-filter-dialog .bottle-dialog__inner {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;   /* lets the body shrink and scroll instead of pushing the popup taller */
+}
+#bottle-filter-dialog .bottle-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--bottle-line);
+}
+#bottle-filter-dialog .bottle-dialog__titles {
+  min-width: 0;
+}
+#bottle-filter-dialog .bottle-dialog__title {
+  margin: 0;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--bottle-ink);
+  overflow-wrap: anywhere;
+}
+#bottle-filter-dialog .bottle-dialog__value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14px;
+  font-weight: 500;
+}
+#bottle-filter-dialog .bottle-dialog__value.is-label {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
+}
+#bottle-filter-dialog .bottle-dialog__meta {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--bottle-muted);
+  font-variant-numeric: tabular-nums;
+}
+#bottle-filter-dialog .bottle-dialog__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--bottle-line);
+  border-radius: 6px;
+  background: var(--bottle-surface);
+  color: var(--bottle-ink-2);
+  font-size: 22px;
+  line-height: 1;
   cursor: pointer;
 }
-
-.bottle-modal-data {
-  border-collapse: collapse;
+#bottle-filter-dialog .bottle-dialog__close:hover {
+  background: var(--bottle-surface-2);
+  color: var(--bottle-ink);
+}
+#bottle-filter-dialog .bottle-dialog__close:focus-visible {
+  outline: 2px solid #276d27;
+  outline-offset: 2px;
+}
+#bottle-filter-dialog .bottle-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#bottle-filter-dialog .bottle-dialog__state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 160px;
+  margin: 0;
+  padding: 16px 20px;
+  color: var(--bottle-muted);
+  text-align: center;
+}
+#bottle-filter-dialog .bottle-dialog__state[hidden] {
+  display: none;   /* display:flex above would otherwise override the hidden attribute */
+}
+#bottle-filter-dialog .bottle-dialog__table {
   width: 100%;
-  display: block;
-  position: relative;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  line-height: 1.45;
 }
-
-.bottle-modal-data > tr:nth-child(even) {
-  background-color: #f2f2f2;
-}
-
-.bottle-modal-data > tr > th {
-  text-align: left;
-  padding: 0.5em;
-  font-weight: normal;
+#bottle-filter-dialog .bottle-dialog__table th {
+  /* stays at the top of the scrolling body, with a solid background so rows can't show through */
   position: sticky;
   top: 0;
-  background-color: #fff;
+  z-index: 1;
+  padding: 10px 12px;
+  background: var(--bottle-surface);
+  border-bottom: 1px solid var(--bottle-line);
+  color: var(--bottle-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
   white-space: nowrap;
 }
-
-.bottle-modal-data > tr > td {
-  max-width: 17vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
+#bottle-filter-dialog .bottle-dialog__table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--bottle-line-soft);
+  vertical-align: top;
+}
+#bottle-filter-dialog .bottle-dialog__table tbody tr:nth-child(even) td {
+  background: var(--bottle-surface-2);
+}
+/* table layout only: on phones these would out-rank the card rules and indent some cards */
+@media screen and (min-width: 601px) {
+  #bottle-filter-dialog .bottle-dialog__table th:first-child,
+  #bottle-filter-dialog .bottle-dialog__table td:first-child {
+    padding-left: 20px;
+  }
+  #bottle-filter-dialog .bottle-dialog__table th:last-child,
+  #bottle-filter-dialog .bottle-dialog__table td:last-child {
+    padding-right: 20px;
+  }
+}
+/* short values stay on one line; paths and user agents wrap so the full value is always visible */
+/* the pill column: only as wide as its pill, and no gap after it. The bot cell has the pill too,
+   for phone cards (below); on wider screens it's hidden there so the names line up */
+#bottle-filter-dialog .col-bot_type {
+  width: 1%;
+  padding-right: 0;
+}
+#bottle-filter-dialog td.col-bot_type .bottle-bot-tag {
+  margin-right: 0;
+}
+@media screen and (min-width: 601px) {
+  #bottle-filter-dialog td.col-bot > .bottle-bot-tag {
+    display: none;
+  }
+}
+#bottle-filter-dialog .col-time,
+#bottle-filter-dialog .col-ip,
+#bottle-filter-dialog .col-reason,
+#bottle-filter-dialog .col-bot_type,
+#bottle-filter-dialog .col-bot {
   white-space: nowrap;
-  padding: 0.5em;
+}
+#bottle-filter-dialog td.col-time {
+  font-variant-numeric: tabular-nums;
+}
+#bottle-filter-dialog td.col-path,
+#bottle-filter-dialog td.col-ua {
+  overflow-wrap: anywhere;
+  min-width: 12ch;
+}
+#bottle-filter-dialog td.col-path {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
 }
 
-.bottle-modal-data > tr > td:last-child {
-  width: 100vw;
+/* phones: one card per entry instead of a table, so nothing scrolls sideways or gets cut off */
+@media screen and (max-width: 600px) {
+  #bottle-filter-dialog {
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    border-radius: 10px;
+  }
+  #bottle-filter-dialog .bottle-dialog__header {
+    padding: 12px 14px;
+  }
+  #bottle-filter-dialog .bottle-dialog__table thead {
+    /* visually hidden; the cards label each value instead */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  #bottle-filter-dialog .bottle-dialog__table,
+  #bottle-filter-dialog .bottle-dialog__table tbody {
+    display: block;
+  }
+  #bottle-filter-dialog .bottle-dialog__table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--bottle-line-soft);
+  }
+  #bottle-filter-dialog .bottle-dialog__table tbody tr:nth-child(even) {
+    background: var(--bottle-surface-2);
+  }
+  #bottle-filter-dialog .bottle-dialog__table td,
+  #bottle-filter-dialog .bottle-dialog__table tbody tr:nth-child(even) td {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    min-width: 0;
+  }
+  /* first line: time on the left, reason on the right; everything else full width below.
+     Both are pinned to row 1: the IP cell comes between them in the markup, and without an
+     explicit row the reason was placed after it, on a line of its own */
+  #bottle-filter-dialog td.col-time {
+    grid-column: 1;
+    grid-row: 1;
+    font-weight: 600;
+  }
+  #bottle-filter-dialog td.col-reason {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+  #bottle-filter-dialog td.col-ip,
+  #bottle-filter-dialog td.col-path,
+  #bottle-filter-dialog td.col-bot,
+  #bottle-filter-dialog td.col-ua {
+    grid-column: 1 / -1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #bottle-filter-dialog td.col-ip::before,
+  #bottle-filter-dialog td.col-path::before,
+  #bottle-filter-dialog td.col-bot:not(:empty)::before,
+  #bottle-filter-dialog td.col-ua::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 1px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--bottle-muted);
+  }
+  /* a non-bot row has nothing in its bot cell; don't leave an empty line on the card */
+  #bottle-filter-dialog .bottle-dialog__table tbody tr td.col-bot:empty {
+    display: none;
+  }
+  /* cards have no columns: the pill shows in the bot cell, beside the name, instead.
+     (as specific as the striped-row rule above, which would otherwise show it on even rows) */
+  #bottle-filter-dialog .bottle-dialog__table tbody tr td.col-bot_type {
+    display: none;
+  }
 }
 
 /* hover the modal filter links */
-.bottle-filter-link {
+/* a faint dotted underline marks these as clickable even without a mouse (touch screens never
+   hover), then a solid green underline on hover or keyboard focus. Colours aren't changed, so
+   reasons keep their own red/orange/blue; currentColor makes the underline match them */
+.bottle-filter-link,
+.bottle-popup-filter {
   cursor: pointer;
 }
-
-.bottle-filter-link:hover {
-  color: #276d27a6;
-  text-decoration: underline;
+/* bot tags are pills with their own colours and hover ring (see .bottle-bot-tag) */
+.bottle-filter-link,
+.bottle-popup-filter:not(.bottle-bot-tag) {
+  border-radius: 2px;
+  text-decoration: underline dotted;
+  text-decoration-color: rgba(91, 101, 115, 0.55);
+  text-underline-offset: 3px;
+}
+.bottle-filter-link:hover,
+.bottle-filter-link:focus-visible,
+.bottle-popup-filter:not(.bottle-bot-tag):hover,
+.bottle-popup-filter:not(.bottle-bot-tag):focus-visible {
+  color: #276d27;
+  text-decoration: underline solid;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
+.bottle-filter-link:focus-visible,
+.bottle-popup-filter:not(.bottle-bot-tag):focus-visible {
+  outline: 2px solid #276d27;
+  outline-offset: 2px;
 }

@@ -75,6 +75,21 @@ class BottleBot {
                                             'type'  => 'json'
                                         ],
 
+        // Anthropic: ClaudeBot, Claude-User and Claude-SearchBot share one list
+        'anthropic'                     =>  [
+                                            'url'   => 'https://claude.com/crawling/bots.json',
+                                            'type'  => 'json'
+                                        ],
+        // Perplexity: PerplexityBot and Perplexity-User publish separate lists
+        'perplexity-bot'                =>  [
+                                            'url'   => 'https://www.perplexity.ai/perplexitybot.json',
+                                            'type'  => 'json'
+                                        ],
+        'perplexity-user'               =>  [
+                                            'url'   => 'https://www.perplexity.ai/perplexity-user.json',
+                                            'type'  => 'json'
+                                        ],
+
         'seranking'                     =>  [
                                             'url'   => 'https://api.seranking.com/backlinks-bot-ips',
                                             'type'  => 'json-data'
@@ -90,6 +105,16 @@ class BottleBot {
                                             'url'   => 'https://stripe.com/files/ips/ips_webhooks.txt',
                                             'type'  => 'text'
                                         ],
+        // IPv4 only: the address check (BottleUtils::checkip) doesn't read IPv6 yet, so UptimeRobot's
+        // https://uptimerobot.com/inc/files/ips/IPv6.txt isn't fetched
+        'uptimerobot'                   =>  [
+                                            'url'   => 'https://uptimerobot.com/inc/files/ips/IPv4.txt',
+                                            'type'  => 'text'
+                                        ],
+        'sentry-uptime'                 =>  [
+                                            'url'   => 'https://sentry.io/api/0/uptime-ips/',
+                                            'type'  => 'text'
+                                        ],
 
         // testing only
         'nark'                          =>  [],
@@ -99,6 +124,8 @@ class BottleBot {
     private static $bots_to_list_map = [
         // infrastructure
         'stripe'                        => ['stripe'],
+        'uptimerobot'                   => ['uptimerobot'],
+        'sentryuptimebot'               => ['sentry-uptime'],
 
         // monitoring
         'pingdom'                       => ['pingdom'],
@@ -148,151 +175,222 @@ class BottleBot {
         'chatgpt-user'                  => ['oai-chatgpt-user'],
         'oai-searchbot'                 => ['oai-searchbot'],
 
+        'claudebot'                     => ['anthropic'],
+        'claude-user'                   => ['anthropic'],
+        'claude-searchbot'              => ['anthropic'],
+        'claude-web'                    => ['anthropic'],
+        // one token matches both PerplexityBot and Perplexity-User
+        'perplexity'                    => ['perplexity-bot', 'perplexity-user'],
+
         'seranking'                     => ['seranking'],
         
         // testing only
         'nark'                          => ['nark'],
     ];
 
-    // key is token, value is friendly name of bot for display purposes
-    private static $bots_list = [
-
-        // crawler and ai bots
-        'affsignalcrawler'              => 'AffsignalCrawler',                  // https://affsignal.com/bot
-        'ahrefsbot'                     => 'Ahrefs Bot',                        // https://ahrefs.com/robot
-        'ahrefssiteaudit'               => 'Ahrefs Site Audit',
-        'amazonbot'                     => 'Amazon Bot',
-        'amzn-searchbot'                => 'Amazon Search Bot',
-        'amzn-user'                     => 'Amazon User Bot',
-        
-        'applebot'                      => 'Apple Bot',
-        'facebot twitterbot'            => 'Apple iMessenger',                  // https://medium.com/design-bootcamp/apples-imessage-preview-feature-camouflages-as-facebook-and-twitter-crawl-bots-df4f87ffc645
-
-        'archive.org'                   => 'Archive.org Bot',
-        'baiduspider'                   => 'Baidu Spider',
-        'barkrowler'                    => 'Barkrowler',
-        'bingbot'                       => 'Bing',
-        'bitlybot'                      => 'bitly Bot',
-        'bytedance'                     => 'Bytedance',
-        'bytespider'                    => 'Bytedance',
-        'ccbot'                         => 'Common Crawl Bot',
-        'coccocbot-web'                 => 'Cốc Cốc Robot',                     // https://coccoc.com/search/console/en/handle-overload-of-website-due-to-coc-coc-robot
-        'censysinspect'                 => 'Censys Inspect',                    // https://docs.censys.com/docs/opt-out-of-data-collection
-
-        // open ai chatgpt
-        'gptbot'                        => 'OpenAI ChatGPT Bot',
-        'chatgpt-user'                  => 'OpenAI ChatGPT User',
-        'oai-searchbot'                 => 'OpenAI SearchBot',
-
-        // claude
-        'claude-user'                   => 'Claude User',
-        'claude-searchbot'              => 'Claude SearchBot',
-        'claudebot'                     => 'ClaudeBot',                         // https://platform.claude.com/docs/en/api/ip-addresses
-
-        'cms-checker'                   => 'CMS Checker',
-        'cortex-xpanse'                 => 'Cortex Xpanse',
-        'dataforseo-bot'                => 'DataForSEO Link Bot',               // https://dataforseo.com/dataforseo-bot
-        'dotbot'                        => 'DotBot',
-        'dnbcrawler-analytics'          => 'DNB Crawler',                       // https://www.dnb.com/dnb-crawler.html
-        'duckduckgo'                    => 'DuckDuckGo',
-        'duckassistbot'                 => 'DuckAssistBot',                     // https://duckduckgo.com/duckduckgo-help-pages/results/duckassistbot
-        'ecoresearchcrawler'            => 'ECOresearch Crawler',               // https://ecoresearch.net/
-        'facebookexternal'              => 'Facebook External',
-        'genomecrawler'                 => 'Nokia Deepfield Genome Crawler',
-
-        // google - common
-        'googlebot'                     => 'Googlebot',
-        'storebot-google'               => 'Google StoreBot',
-        'google-inspectiontool'         => 'Googlebot Inspection Tool',
-        'googleother'                   => 'Googlebot Other',
-        'google-cloudvertexbot'         => 'Google Cloud Vertext Bot',
-        'google-extended'               => 'Google Extended',
-
-        // google - special case
-        'apis-google'                   => 'Google APIs',
-        'adsbot-google'                 => 'Google AdsBot',
-        'mediapartners-google'          => 'Google Mediapartners',
-        'google-safety'                 => 'Google Safety',
-
-        // google - user
-        'google-cws'                    => 'Google Chrome Web Store',
-        'feedfetcher-google'            => 'Google Feedfetcher',
-        'google-agent'                  => 'Google Agent',
-        'googlemessages'                => 'Google Messages',
-        'googleproducer'                => 'Google Publisher Center',
-        'google-site-verification'      => 'Google Site Verification',
-        'google-speakr'                 => 'Google Read Aloud',
-        'google-'                       => 'Google Other',
-
-        'linkcheck'                     => 'LinkCheck',
-        'linkupbot'                     => 'LinkUpBot',                         // https://www.linkup.com/linkup-bot
-        'mapleads'                      => 'MapLeads',                          // https://mapleads.ai
-        'meta-external'                 => 'Meta External',
-        'meta-webindexer'               => 'Meta Web Indexer',
-        'mj12bot'                       => 'Majestic MJ12Bot',                  // https://mj12bot.com/
-        'msnbot'                        => 'MSN',
-        'muckrack'                      => 'MuckRack',
-        'netapi'                        => 'NetAPI Bot',                        // https://netapi.com/bot.html
-        'oai-searchbot'                 => 'OpenAI',
-        'ottokit'                       => 'Otto Kit',
-        'perplexity'                    => 'PerplexityBot',
-        'petalbot'                      => 'PetalBot',
-        'pinterestbot'                  => 'Pinterestbot',
-        'pipericobt'                    => 'PipericBot',                        // https://piperic.com/bot
-        'qwantbot'                      => 'Qwant Bot',
-        'screaming frog'                => 'Screaming Frog SEO',
-        'seranking'                     => 'SERankingBacklinksBot',             // https://seranking.com/backlinks-crawler
-        'semrushbot'                    => 'SEM Rush',
-        'semrush'                       => 'SEM Rush',                          // https://www.semrush.com/bot/
-        'seojuice'                      => 'SEO Juice SearchBot',               // https://seojuice.com/bot
-        'slackbot'                      => 'SlackBot',
-        'slack-imgproxy'                => 'SlackBot Image Proxy',
-        'sleepbot'                      => 'Sleep Bot',
-        'slurp'                         => 'Slurp',
-        'sogou'                         => 'Sogou',
-        'tiktokspider'                  => 'TikTok Spider',
-        'visionheight'                  => 'Vision Height',
-        'xai-searchbot'                 => 'SpaceX xAI Grok SearchBot',
-        'yandex'                        => 'Yandex Bot',
-        'zgrab'                         => 'ZGrab',
-
-        // software for making bots
-        'curl'                          => 'curl',
-        'faraday'                       => 'Faraday',                           // https://lostisland.github.io/faraday/#/
-        'go-http-client'                => 'Go HTTP Client',
-        'python'                        => 'python',
-        'wget'                          => 'Wget',
-        'nmap'                          => 'Nmap',                              // https://nmap.org/book/nse.html
-        'httpclient'                    => 'HTTP Client',
-        'websiphon'                     => 'WebSiphon',                         // https://github.com/ArmandIsCoding/WebSiphon
-
-        // known malicious bots
-        'crusader-worker'               => '',                                  // https://crusaderproxy.com/
-        'feroxbuster'                   => '',                                  // https://github.com/epi052/feroxbuster
-        'libredtail-http'               => '',                                  // https://github.com/libredtail/libredtail-http
-        'opendirme-credhunt'            => '',                                  // https://github.com/opendirme/credhunt
-        'rootevidence'                  => '',                                  // https://github.com/rootevidence/rootevidence
-
-        // infrastructure bots that we want to exclude from processing
-        'pingdom'                       => 'Pingdom',
-        'stripe'                        => 'Stripe',
-
-        // general stuff to catch other things
-        'bot'                           => '',
-        'check'                         => '',
-        'crawler'                       => '',
-        'spider'                        => '',
-        'fetch'                         => '',
-        'feed'                          => '',
-        'scrape'                        => '',
-        'scan'                          => '',
-
-        // wordpress
-        'wordpress'                     => 'WordPress',
-
-        // testing only
-        'nark'                          => 'NarkBot',
-
+    /**
+     * Known bots by category. Key: a case-insensitive piece of the user agent (token); value: the
+     * name shown in the admin (empty: shown as "Generic (token: user agent)").
+     *
+     * Order matters. A user agent gets the name and category of the first token that matches,
+     * reading the categories in this order and the tokens in order within each, so specific
+     * tokens must come before shorter ones they contain, and the generic catch-alls stay last.
+     * Category labels and icons are in bot_categories() / the admin.
+     */
+    private static $bot_groups = [
+        'ai' => [
+            // AI crawlers, assistants and dataset builders. First, so an AI agent whose user agent also
+            // mentions its parent search engine (DuckAssistBot's mentions duckduckgo) gets the AI name
+            'amazonbot'                     => 'Amazon Bot',
+            'amzn-user'                     => 'Amazon User Bot',
+            'bytedance'                     => 'Bytedance',
+            'bytespider'                    => 'Bytedance',
+            'ccbot'                         => 'Common Crawl Bot',
+            'gptbot'                        => 'OpenAI ChatGPT Bot',
+            'chatgpt-user'                  => 'OpenAI ChatGPT User',
+            'oai-searchbot'                 => 'OpenAI SearchBot',
+            'claude-code'                   => 'Claude Code',
+            'claude-user'                   => 'Claude User',
+            'claude-searchbot'              => 'Claude SearchBot',
+            'claudebot'                     => 'ClaudeBot',                             // https://platform.claude.com/docs/en/api/ip-addresses
+            'duckassistbot'                 => 'DuckAssistBot',                         // https://duckduckgo.com/duckduckgo-help-pages/results/duckassistbot
+            'google-cloudvertexbot'         => 'Google Cloud Vertex Bot',
+            'google-extended'               => 'Google Extended',
+            'google-agent'                  => 'Google Agent',
+            'meta-external'                 => 'Meta External',
+            'meta-webindexer'               => 'Meta Web Indexer',
+            'perplexity'                    => 'PerplexityBot',
+            'xai-searchbot'                 => 'SpaceX xAI Grok SearchBot',
+            'anthropic-ai'                  => 'Anthropic AI',                          // older Anthropic crawler token
+            'claude-web'                    => 'Claude Web',                            // older Anthropic crawler token
+            'cohere-ai'                     => 'Cohere AI',
+            'mistralai-user'                => 'Mistral AI User',
+            'firecrawl'                     => 'Firecrawl',                             // https://www.firecrawl.dev
+            'img2dataset'                   => 'img2dataset',                           // https://github.com/rom1504/img2dataset
+            'omgili'                        => 'Webz.io Omgili',                        // https://webz.io/bot.html
+            'webzio-extended'               => 'Webz.io Extended',
+        ],
+        'search' => [
+            // search engines and their other crawlers. 'google-' (any other Google fetcher) stays last here
+            'amzn-searchbot'                => 'Amazon Search Bot',
+            'applebot'                      => 'Apple Bot',
+            'baiduspider'                   => 'Baidu Spider',
+            'bingbot'                       => 'Bing',
+            'coccocbot-web'                 => 'Cốc Cốc Robot',                         // https://coccoc.com/search/console/en/handle-overload-of-website-due-to-coc-coc-robot
+            'duckduckgo'                    => 'DuckDuckGo',
+            'googlebot'                     => 'Googlebot',
+            'storebot-google'               => 'Google StoreBot',
+            'google-inspectiontool'         => 'Googlebot Inspection Tool',
+            'googleother'                   => 'Googlebot Other',
+            'apis-google'                   => 'Google APIs',
+            'adsbot-google'                 => 'Google AdsBot',
+            'mediapartners-google'          => 'Google Mediapartners',
+            'google-safety'                 => 'Google Safety',
+            'google-cws'                    => 'Google Chrome Web Store',
+            'feedfetcher-google'            => 'Google Feedfetcher',
+            'googleproducer'                => 'Google Publisher Center',
+            'google-site-verification'      => 'Google Site Verification',
+            'google-speakr'                 => 'Google Read Aloud',
+            'google-'                       => 'Google Other',
+            'linkupbot'                     => 'LinkUpBot',                             // https://www.linkup.com/linkup-bot
+            'msnbot'                        => 'MSN',
+            'petalbot'                      => 'PetalBot',
+            'qwantbot'                      => 'Qwant Bot',
+            'slurp'                         => 'Slurp',
+            'sogou'                         => 'Sogou',
+            'tiktokspider'                  => 'TikTok Spider',
+            'yandex'                        => 'Yandex Bot',
+            'yeti'                          => 'Naver Yeti',                            // https://naver.me/spd
+            'daum'                          => 'Daum',
+        ],
+        'preview' => [
+            // link previews: chat apps and social networks fetching a page to show a card
+            'facebot twitterbot'            => 'Apple iMessenger',                      // https://medium.com/design-bootcamp/apples-imessage-preview-feature-camouflages-as-facebook-and-twitter-crawl-bots-df4f87ffc645
+            'bitlybot'                      => 'bitly Bot',
+            'facebookexternal'              => 'Facebook External',
+            'googlemessages'                => 'Google Messages',
+            'pinterestbot'                  => 'Pinterestbot',
+            'slackbot'                      => 'SlackBot',
+            'slack-imgproxy'                => 'SlackBot Image Proxy',
+            'whatsapp'                      => 'WhatsApp Preview',
+            'skypeuripreview'               => 'Skype URI Preview',
+            'iframely'                      => 'Iframely',                              // https://iframely.com/docs/about
+            'mastodon'                      => 'Mastodon',
+            'misskey'                       => 'Misskey',
+            'pleroma'                       => 'Pleroma',
+            'cardyb'                        => 'Bluesky Cardyb',
+            'vkshare'                       => 'VK Share',
+            'snap url preview'              => 'Snapchat URL Preview',
+        ],
+        'seo' => [
+            // SEO, backlink, marketing and business-data crawlers
+            'affsignalcrawler'              => 'AffsignalCrawler',                      // https://affsignal.com/bot
+            'ahrefsbot'                     => 'Ahrefs Bot',                            // https://ahrefs.com/robot
+            'ahrefssiteaudit'               => 'Ahrefs Site Audit',
+            'barkrowler'                    => 'Barkrowler',
+            'dataforseo-bot'                => 'DataForSEO Link Bot',                   // https://dataforseo.com/dataforseo-bot
+            'dotbot'                        => 'DotBot',
+            'dnbcrawler-analytics'          => 'DNB Crawler',                           // https://www.dnb.com/dnb-crawler.html
+            'linkcheck'                     => 'LinkCheck',
+            'mapleads'                      => 'MapLeads',                              // https://mapleads.ai
+            'mj12bot'                       => 'Majestic MJ12Bot',                      // https://mj12bot.com/
+            'muckrack'                      => 'MuckRack',
+            'pipericbot'                    => 'PipericBot',                            // https://piperic.com/bot
+            'screaming frog'                => 'Screaming Frog SEO',
+            'seranking'                     => 'SERankingBacklinksBot',                 // https://seranking.com/backlinks-crawler
+            'semrushbot'                    => 'SEM Rush',
+            'semrush'                       => 'SEM Rush',                              // https://www.semrush.com/bot/
+            'seojuice'                      => 'SEO Juice SearchBot',                   // https://seojuice.com/bot
+            'sitebulb'                      => 'Sitebulb',
+            'oncrawl'                       => 'OnCrawl',
+            'deepcrawl'                     => 'Lumar (DeepCrawl)',
+            'contentking'                   => 'ContentKing',
+        ],
+        'security' => [
+            // internet-wide scanners and security research
+            'censysinspect'                 => 'Censys Inspect',                        // https://docs.censys.com/docs/opt-out-of-data-collection
+            'cms-checker'                   => 'CMS Checker',
+            'cortex-xpanse'                 => 'Cortex Xpanse',
+            'ecoresearchcrawler'            => 'ECOresearch Crawler',                   // https://ecoresearch.net/
+            'genomecrawler'                 => 'Nokia Deepfield Genome Crawler',
+            'zgrab'                         => 'ZGrab',
+            'software security research'    => 'Ruhr-Uni Bochum Security Research',     // https://softsec.ruhr-uni-bochum.de
+            'zoomeye'                       => 'ZoomEye',                               // https://www.zoomeye.org
+            'getodin'                       => 'Odin',                                  // https://docs.getodin.com
+            'netcraft'                      => 'Netcraft',
+            'infrawatch'                    => 'Infrawatch',                            // https://infrawat.ch
+            'internet-measurement'          => 'Internet Measurement',                  // https://internet-measurement.com
+            'tchelebi'                      => 'Tchelebi',                              // http://tchelebi.io
+            'nmap'                          => 'Nmap',                                  // https://nmap.org/book/nse.html
+        ],
+        'malicious' => [
+            // attack and vulnerability scanning tools; no name, so they show as Generic
+            'crusader-worker'               => '',                                      // https://crusaderproxy.com/
+            'feroxbuster'                   => '',                                      // https://github.com/epi052/feroxbuster
+            'libredtail-http'               => '',                                      // https://github.com/libredtail/libredtail-http
+            'opendirme-credhunt'            => '',                                      // https://github.com/opendirme/credhunt
+            'rootevidence'                  => '',                                      // https://github.com/rootevidence/rootevidence
+            'masscan'                       => '',                                      // https://github.com/robertdavidgraham/masscan
+            'nuclei'                        => '',                                      // https://github.com/projectdiscovery/nuclei
+            'sqlmap'                        => '',                                      // https://sqlmap.org
+            'nikto'                         => '',                                      // https://github.com/sullo/nikto
+            'gobuster'                      => '',                                      // https://github.com/OJ/gobuster
+            'dirbuster'                     => '',
+            'acunetix'                      => '',
+            'netsparker'                    => '',
+        ],
+        'tool' => [
+            // http libraries, command-line tools and headless browsers: real browsers never send these.
+            // note okhttp is also the default for some legitimate android apps
+            'curl'                          => 'curl',
+            'faraday'                       => 'Faraday',                               // https://lostisland.github.io/faraday/#/
+            'go-http-client'                => 'Go HTTP Client',
+            'python'                        => 'python',
+            'wget'                          => 'Wget',
+            'httpclient'                    => 'HTTP Client',
+            'websiphon'                     => 'WebSiphon',                             // https://github.com/ArmandIsCoding/WebSiphon
+            'headlesschrome'                => 'Headless Chrome',
+            'phantomjs'                     => 'PhantomJS',
+            'scrapy'                        => 'Scrapy',                                // https://scrapy.org
+            'libwww-perl'                   => 'libwww-perl',
+            'okhttp'                        => 'OkHttp',
+            'axios'                         => 'Axios',
+            'node-fetch'                    => 'node-fetch',
+            'undici'                        => 'Undici',
+            'aiohttp'                       => 'aiohttp',
+            'guzzlehttp'                    => 'Guzzle',
+            'postmanruntime'                => 'Postman',
+        ],
+        'service' => [
+            // infrastructure and services the site uses (wordpress is the site's own background requests)
+            'ottokit'                       => 'Otto Kit',
+            'pingdom'                       => 'Pingdom',
+            'sentryuptimebot'               => 'Sentry Uptime',                         // https://sentry.io/api/0/uptime-ips/
+            'stripe'                        => 'Stripe',
+            'uptimerobot'                   => 'UptimeRobot',                           // https://uptimerobot.com/inc/files/ips/IPv4.txt
+            'wordpress'                     => 'WordPress',
+        ],
+        'other' => [
+            // identified, but none of the above (nark is for testing only)
+            'archive.org'                   => 'Archive.org Bot',
+            'netapi'                        => 'NetAPI Bot',                            // https://netapi.com/bot.html
+            'sleepbot'                      => 'Sleep Bot',
+            'visionheight'                  => 'Vision Height',
+            'nark'                          => 'NarkBot',
+        ],
+        'generic' => [
+            // catch-alls for anything else that admits to being automated. Must stay last: they're
+            // substrings of many of the names above
+            'bot'                           => '',
+            'check'                         => '',
+            'crawler'                       => '',
+            'spider'                        => '',
+            'fetch'                         => '',
+            'feed'                          => '',
+            'scrape'                        => '',
+            'scan'                          => '',
+            'research'                      => '',
+        ],
     ];
 
     // used by cron to identify the lists to grab
@@ -302,7 +400,84 @@ class BottleBot {
 
     // used when initializing a bottle request to identify a list to check for bot verification
     public static function get_bot_lists_by_token( $token ) {
-        return self::$bots_to_list_map[ $token ];
+        // `?? []`: tokens without ip verification lists aren't in the map; return "no lists"
+        // instead of a php warning for the missing key
+        return self::$bots_to_list_map[ $token ] ?? [];
+    }
+
+    /**
+     * Every token => name in matching order: the $bot_groups categories, one after another.
+     * Built once per request.
+     */
+    private static function bots_list() : array {
+        static $list = null;
+        if ( $list === null ) {
+            $list = [];
+            foreach ( self::$bot_groups as $tokens ) {
+                $list += $tokens;   // `+` keeps the first occurrence and the order
+            }
+        }
+        return $list;
+    }
+
+    /**
+     * True when a bot token (from identify_bot) belongs to the 'service' group: infrastructure and
+     * services the site uses, which the Infrastructure exclude test lets through once verified.
+     */
+    public static function is_service_token( $token ) : bool {
+        return isset( self::$bot_groups['service'][ (string) $token ] );
+    }
+
+    /**
+     * Category keys, in the order the admin lists them. Labels and icons live in the admin
+     * (BottleAdminUtils::bot_category_labels), which can translate them.
+     */
+    public static function bot_category_keys() : array {
+        return array_keys( self::$bot_groups );
+    }
+
+    /**
+     * The category of a bot user agent: the group of the first token that matches, read in the
+     * same order as bot_friendly_name(), so the name and the category always agree. '' when no
+     * token matches. Bottle logs an empty user agent as "[Blank]" and counts it as a bot, so
+     * that's generic. Remembered per user agent, as the admin tables ask for the same ones often.
+     */
+    public static function bot_category( $ua_string ) : string {
+        static $seen = [];
+        $ua_string = (string) $ua_string;
+        if ( isset( $seen[ $ua_string ] ) ) {
+            return $seen[ $ua_string ];
+        }
+        $category = '';
+        if ( $ua_string === '' or $ua_string === '[Blank]' ) {
+            $category = 'generic';
+        } else {
+            foreach ( self::$bot_groups as $group => $tokens ) {
+                foreach ( $tokens as $token => $name ) {
+                    // stripos: a case-insensitive literal "contains", the same test as the regex
+                    // in bot_friendly_name()
+                    if ( stripos( $ua_string, (string) $token ) !== false ) {
+                        $category = $group;
+                        break 2;
+                    }
+                }
+            }
+        }
+        return $seen[ $ua_string ] = $category;
+    }
+
+    // One case-insensitive alternation of every bot token. Tokens are matched literally:
+    // preg_quote() escapes the "/" delimiter and regex characters (an unescaped "/" in a key
+    // would make preg_match fail, and then no request would be identified as a bot).
+    private static function bots_regex() {
+        // a static local keeps its value between calls, so the pattern is built once per request
+        static $regex = null;
+        if ( $regex === null ) {
+            $regex = '/(' . implode( '|', array_map( function( $key ) {
+                return preg_quote( $key, '/' );
+            }, array_keys( self::bots_list() ) ) ) . ')/i';
+        }
+        return $regex;
     }
 
     // Identify if the request identifies itself as a bot based on Bottle's internal lookup list.
@@ -310,7 +485,7 @@ class BottleBot {
     // tests are sufficient to block those.
     public static function identify_bot( $user_agent_string ) {
 
-        preg_match('/(' . implode('|', array_keys(self::$bots_list)) . ')/i', $user_agent_string, $matches, PREG_OFFSET_CAPTURE);
+        preg_match( self::bots_regex(), $user_agent_string, $matches, PREG_OFFSET_CAPTURE );
 
         // does this request identify itself as a bot?
         if ( $matches ) {
@@ -325,14 +500,14 @@ class BottleBot {
     // return a known user agent friendly name
     public static function bot_friendly_name( $ua_string ) {
 
-        foreach ( self::$bots_list as $string => $identity ) {
-            preg_match( '/' . $string . '/i', $ua_string, $matches );
+        foreach ( self::bots_list() as $string => $identity ) {
+            preg_match( '/' . preg_quote( $string, '/' ) . '/i', $ua_string, $matches );
 
             if ( $matches ) {
                 if ( $identity !== '' ) {
                     return $identity;
                 
-                // if no name field specified in $bots_list, we assume it's a generic bot
+                // if no name field specified in $bot_groups, we assume it's a generic bot
                 // that matches a fairly broad string condition.
                 } else {
                     // if the token we made for the bot happens to match exactly to its reported UA, no sense displaying both

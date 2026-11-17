@@ -15,6 +15,11 @@ class BottleSessionJWT {
     private $payload = [];
     private $prefix = '_bottle';
 
+    // true once the payload differs from the token the browser sent, so persist_session() only
+    // signs and sends a new cookie when something actually changed. Sending Set-Cookie on every
+    // response also stops a proxy cache (varnish, a cdn) from caching the page.
+    private $dirty = false;
+
     public function __construct() {
 
         // Instantiate with key, algo, maxAge and leeway.
@@ -43,7 +48,10 @@ class BottleSessionJWT {
     }
 
     public function set_session_var( $key, $val ) {
-        $this->payload[$key] = $val;
+        if ( ! array_key_exists( $key, $this->payload ) or $this->payload[ $key ] !== $val ) {
+            $this->payload[ $key ] = $val;
+            $this->dirty = true;
+        }
     }
 
     public function get_session_var( $key ) {
@@ -56,19 +64,28 @@ class BottleSessionJWT {
     public function unset_session_var( $key ) {
         if ( array_key_exists( $key, $this->payload ) ) {
             unset( $this->payload[$key]);
+            $this->dirty = true;
             return true;
         }
         return false;
     }
 
 	public function persist_session() {
+        if ( ! $this->dirty ) {
+            // the browser already holds this exact token. Session lifetime is unaffected: the token
+            // keeps the exp claim it was first issued with, so re-signing it never extended it
+            return;
+        }
         if ( ! headers_sent() ) {
-            BottleUtils::debug_log('persisting session');
-            foreach ( $this->payload as $key => $val ) {
-                BottleUtils::debug_log( sprintf( '   %s => %s', $key, $val ) );
+            if ( BottleUtils::debug_enabled() ) {
+                BottleUtils::debug_log('persisting session');
+                foreach ( $this->payload as $key => $val ) {
+                    BottleUtils::debug_log( sprintf( '   %s => %s', $key, $val ) );
+                }
             }
             $token = $this->create_jwt();
             setcookie($this->prefix . '_token', $token, time() + 86400, "/"); // 86400 = 1 day
+            $this->dirty = false;
         } else {
             // if something started output before us, prevent improper output
             BottleUtils::debug_log('###### error persisting session: headers already sent ######');

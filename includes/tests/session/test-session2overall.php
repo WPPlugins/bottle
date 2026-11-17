@@ -48,8 +48,11 @@ class BottleTestSessionOverall extends BottleTestSessionBase {
                 $this->result->uri = $this->pipeline->req->path;
             } else {
 
-                $overall_time = BottleUtils::time_get( $this->pipeline->prefix . '_overall_requests_time' );
-                $overall_count = BottleUtils::count_get( $this->pipeline->prefix . '_overall_requests_count' );
+                // both fetched together in one cache round trip
+                [ $overall_time, $overall_count ] = BottleUtils::data_get_multiple( [
+                    $this->pipeline->prefix . '_overall_requests_time',
+                    $this->pipeline->prefix . '_overall_requests_count',
+                ] );
                 // don't throttle for logged in users
                 if ($overall_time and $overall_count and $overall_time + $this->pipeline->overall_measurement_window > time()) {
                     

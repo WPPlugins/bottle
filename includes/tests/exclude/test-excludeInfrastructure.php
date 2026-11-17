@@ -31,18 +31,11 @@ class BottleTestExcludeInfrastructure extends BottleTestExcludeBase {
 
                 BottleUtils::debug_log( 'running exclude infrastructure test' );
 
-                // stripe
-                // pingdom
-
-                $exclude = false;
-                switch ($this->pipeline->req->agent_token) {
-                    case 'stripe':
-                        $exclude = $this->pipeline->req->is_verified_bot;
-                        break;
-                    case 'pingdom':
-                        $exclude = $this->pipeline->req->is_verified_bot;
-                        break;
-                }
+                // any bot in the 'service' group (Stripe, Pingdom, UptimeRobot, Sentry Uptime, ...)
+                // whose IP is in that service's published list. A service without a list can't be
+                // verified, so it's never excluded here
+                $exclude = $this->pipeline->req->is_verified_bot
+                    && BottleBot::is_service_token( $this->pipeline->req->agent_token );
 
                 if ($exclude) {
                     BottleUtils::debug_log( '=========== skipping bottle (exclude Infrastructure) ===========> ' . $this->pipeline->req->ip . ' ' . $this->pipeline->req->agent_token );

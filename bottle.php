@@ -4,7 +4,7 @@
  * Plugin Name:       Bottle
  * Plugin URI:        https://www.tecture.com
  * Description:       A simple bot throttling plugin
- * Version:           0.4.7
+ * Version:           0.5.0
  * Author:            benrowland
  * Author URI:        https://www.tecture.com
  * License:           GPLv3 or later
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die;
 }
 
-define('BOTTLE_VERSION', '0.4.7');
+define('BOTTLE_VERSION', '0.5.0');
 define('BOTTLE_PLUGIN_FILE', __FILE__);
 define('BOTTLE_PLUGIN_ABSPATH', dirname( BOTTLE_PLUGIN_FILE ));
 define('BOTTLE_PLUGIN_BASE', plugin_basename( BOTTLE_PLUGIN_FILE ));
@@ -54,10 +54,38 @@ class Bottle {
 		add_filter( 'plugin_action_links', 			[ $this, 'plugin_action_links'], 10, 2 );
 		add_filter( 'plugin_row_meta', 				[ $this, 'plugin_row_meta'], 10, 2 );
 
+		// sign WordPress's requests to its own site; see BottleUtils::is_signed_loopback()
+		add_filter( 'http_request_args', 			[ $this, 'sign_loopback_request'], 10, 2 );
+
         $cron = new BottleCron();
         register_activation_hook( __FILE__, 		[ $cron, 'cron_activation' ] );
         register_deactivation_hook( __FILE__, 		[ $cron, 'cron_deactivation' ] );
 
+    }
+
+    /**
+     * Add the X-Bottle-Loopback signature to an outgoing request when it's going to this site's
+     * own host (home or site url). Requests to any other host are left untouched, so the
+     * signature never leaves the site.
+     */
+    public function sign_loopback_request( $args, $url ) {
+        $host = wp_parse_url( $url, PHP_URL_HOST );
+        if ( ! $host or ! is_array( $args['headers'] ?? [] ) ) {
+            return $args;
+        }
+        $own = [
+            strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ),
+            strtolower( (string) wp_parse_url( site_url(), PHP_URL_HOST ) ),
+        ];
+        if ( ! in_array( strtolower( $host ), $own, true ) ) {
+            return $args;
+        }
+        $value = BottleUtils::loopback_header_value( $host );
+        if ( $value !== '' ) {
+            $args['headers'] = $args['headers'] ?? [];
+            $args['headers'][ BottleUtils::LOOPBACK_HEADER ] = $value;
+        }
+        return $args;
     }
 
     public function activate() {
@@ -72,7 +100,7 @@ class Bottle {
 
 		if ( ! BottleUtils::test_filesystem_direct() ) {
 			BottleUtils::debug_log( 'Error: cannot instantiate WP_Filesystem_Direct.' );
-			trigger_error(
+			trigger_error( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_trigger_error -- reports a setup failure to the administrator
 				'Cannot instantiate WP_Filesystem_Direct',
 				E_USER_ERROR
 			);
@@ -82,7 +110,7 @@ class Bottle {
 			$fs = new WP_Filesystem_Direct( null );
 			if( ! $fs->mkdir(WPMU_PLUGIN_DIR)) {
 				BottleUtils::debug_log( 'Error: could not create mu-plugin directory.' );
-				trigger_error(
+				trigger_error( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_trigger_error -- reports a setup failure to the administrator
 					'Directory for mu-plugins does not exist and could not be created', 
 					E_USER_ERROR
 				);
@@ -92,7 +120,7 @@ class Bottle {
 		$target_file = WPMU_PLUGIN_DIR . '/__bottle-mu.php';
 		if( ! copy(plugin_dir_path(__FILE__) . '/includes/__bottle-mu.php', $target_file)) {
 			BottleUtils::debug_log( 'Error: could not copy mu-plugin file.' );
-			trigger_error(
+			trigger_error( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_trigger_error -- reports a setup failure to the administrator
 				'Could not copy mu-plugin file', 
 				E_USER_ERROR
 			);
@@ -108,7 +136,7 @@ class Bottle {
         $target_file = WPMU_PLUGIN_DIR . '/__bottle-mu.php';
 		if( ! empty($target_file)) {
 			if(file_exists($target_file) && ! wp_delete_file($target_file)) {
-				trigger_error(
+				trigger_error( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_trigger_error -- reports a setup failure to the administrator
 					'Could not delete mu-plugin file', 
 					E_USER_WARNING
 				);
@@ -195,7 +223,7 @@ class Bottle {
         if($settings->write_settings()) {
 			return true;
 		} else {
-            trigger_error(
+            trigger_error( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_trigger_error -- reports a setup failure to the administrator
                 'Error creating or writing settings file', 
                 E_USER_ERROR
             );

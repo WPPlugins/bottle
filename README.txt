@@ -4,7 +4,7 @@ Author URI:             https://www.tecture.com
 Requires at least:      6.7
 Requires PHP:           7.4
 Tested up to:           7.1
-Stable tag:             0.4.7
+Stable tag:             0.5.0
 License:                GPLv3 or later
 License URI:            https://www.gnu.org/licenses/gpl-3.0.html
 Tags:                   bot, security, firewall, throttle
@@ -87,8 +87,20 @@ Today, we run it on all of our sites. We find it protects them while minimizing 
 14. Proof-of-Work is an cryptographic puzzle displayed to users instead of an outright 429 HTTP code (throttle). Many bots do not process JavaScript and will not solve puzzles. The length is the complexity of the puzzle. A larger number generally takes longer to solve, so this is a measure of how long a delay your legitimate users will face when throttled.
 15. Logging options includes log location and rotation settings. We recommend using the Request Logging tool only for setup or debugging and leave it disabled the rest of the time.
 16. The Proof-of-Work presented to throttled clients.
+17. The optional alternative Cloudflare Turnstile presented to throttled clients.
 
 == Changelog ==
+
+= 0.5.0 =
+* Design improvements, bot classification icons, heatmap design improvements
+* New feature: Added filtering to data tables
+* New feature: Added loopback request signing to prevent bottle from throttling WordPress requests
+* Enhancement: Easily verify Turnstile configuration
+* Enhancement: Easily enable recommended settings with single button
+* Enhancement: Improved performance of built-in Proof-of-Work, added checkbox to prevent bots from auto-solving, improved design of screen
+* Bug fixes, performance enhancements
+* Updated bots list, added bot classifications, added more IP verifications, and added UptimeRobot and Sentry to verified Infrastructure
+
 
 = 0.4.7 =
 * New feature: Added support for Turnstile widget as an alternative to built-in PoW

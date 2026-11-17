@@ -68,6 +68,22 @@ class BottleUtils {
     }
 
     /**
+     * Several keys in one call, returned as a list in the same order as $keys (false for a missing
+     * key). With a persistent object cache this is one round trip (a single MGET with redis) instead
+     * of one per key; with transients there is no batch api, so each key is read in turn.
+     */
+    public static function data_get_multiple( array $keys ) : array {
+        $keys = str_replace( ' ', '_', $keys );
+        if ( wp_using_ext_object_cache() and function_exists( 'wp_cache_get_multiple' ) ) {
+            $found = wp_cache_get_multiple( $keys, BOTTLE_PREFIX );
+            return array_map( function( $key ) use ( $found ) {
+                return $found[ $key ] ?? false;
+            }, $keys );
+        }
+        return array_map( [ __CLASS__, 'data_get' ], $keys );
+    }
+
+    /**
      * set will set either persistent object cache or transitent
      * todo: validate value is an array
      */
@@ -159,11 +175,12 @@ class BottleUtils {
     public static function get_all_classes_of_type($type) {
         switch ($type) {
             case 'BottleTestExcludeBase':
+                require 'tests/exclude/test-exclude0Loopback.php';
                 require 'tests/exclude/test-exclude1IP.php';
                 require 'tests/exclude/test-exclude2URL.php';
                 require 'tests/exclude/test-excludeAuthenticated.php';
                 require 'tests/exclude/test-excludeInfrastructure.php';
-                return ['BottleTestExcludeIP', 'BottleTestExcludeURL', 'BottleTestExcludeAuthenticated', 'BottleTestExcludeInfrastructure'];
+                return ['BottleTestExcludeLoopback', 'BottleTestExcludeIP', 'BottleTestExcludeURL', 'BottleTestExcludeAuthenticated', 'BottleTestExcludeInfrastructure'];
                 break;
             case 'BottleTestSessionBase':
                 require 'tests/session/test-session0perIP.php';
@@ -220,9 +237,17 @@ class BottleUtils {
         }
     }
 
+    /**
+     * Logs are pipe-delimited, so strip the delimiter (and line breaks) from untrusted values
+     * such as the user agent and path; otherwise a request can shift or forge log columns.
+     */
+    public static function log_field( $value ) {
+        return str_replace( ['|', "\r", "\n"], ['', '', ''], (string) $value );
+    }
+
     public static function log( $ip, $ua, $bot, $verified, $verifiable, $reason, $path ) {
         if ( defined('BOTTLE_LOGGING_ENABLED') and BOTTLE_LOGGING_ENABLED ) {
-            $str = implode('|', [ $ip, $reason, $path, $ua, ($bot) ? 'bot' : '', ($verified) ? 'verified' : (($verifiable) ? 'unverified' : '') ]);
+            $str = implode('|', array_map( [ __CLASS__, 'log_field' ], [ $ip, $reason, $path, $ua, ($bot) ? 'bot' : '', ($verified) ? 'verified' : (($verifiable) ? 'unverified' : '') ] ));
             $logpath = self::get_log_file_path();
             self::log_string( $str, $logpath );
         }
@@ -236,7 +261,7 @@ class BottleUtils {
             } else if ( $is_verifiable_bot and ! $verified ) {
                 $verified_str = '::unverified';
             }
-            $str = implode('|', [ $ip, $ua . $verified_str, $path ]);
+            $str = implode('|', [ self::log_field( $ip ), self::log_field( $ua ) . $verified_str, self::log_field( $path ) ]);
             $logpath = self::get_bot_log_file_path();
             self::log_string( $str, $logpath );
         }
@@ -248,9 +273,18 @@ class BottleUtils {
         file_put_contents($path, $nowstr . '|' . $txt . PHP_EOL , FILE_APPEND | LOCK_EX);
 	}
 
+    /**
+     * Debug logging is off unless BOTTLE_DEBUG_LOGGING_ENABLED is set and true. (It used to be on
+     * whenever the constant was missing, e.g. before the settings were first saved.)
+     * Callers that build expensive messages can check this first.
+     */
+    public static function debug_enabled() : bool {
+        return defined( 'BOTTLE_DEBUG_LOGGING_ENABLED' ) and BOTTLE_DEBUG_LOGGING_ENABLED;
+    }
+
     public static function debug_log( $txt ) {
-        if ( ! defined('BOTTLE_DEBUG_LOGGING_ENABLED') or BOTTLE_DEBUG_LOGGING_ENABLED ) {
-            error_log( 'bottle debug: ' . $txt );
+        if ( self::debug_enabled() ) {
+            error_log( 'bottle debug: ' . $txt ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- the debug logger, off unless BOTTLE_DEBUG_LOGGING_ENABLED
         }
     }
 
@@ -282,49 +316,40 @@ class BottleUtils {
     }
 
     /**
-     * https://stackoverflow.com/questions/2162497/efficiently-counting-the-number-of-lines-of-a-text-file-200mb
-     */
-    private static function file_line_count($filepath) {
-        $linecount = 0;
-        $handle = fopen($filepath, "r");
-        while (!feof($handle)) {
-            $line = fgets($handle);
-            if ($line) {
-                $linecount++;
-            }
-        }
-        fclose($handle);
-        return $linecount;
-    }
-
-    /**
-     * function to efficiently keep max number of lines in a log file - works by shifting lines
+     * Append a line to a small rolling log, keeping at least the last $max_lines lines.
+     *
+     * It used to count every line and shift the whole file up by one line on every call, under an
+     * exclusive lock, so concurrent requests queued on this one file. Now the file is allowed to
+     * grow to a size budget and is trimmed back to the last $max_lines lines only when it passes
+     * it. Readers take the last lines with tail(), so the extra lines in between are never shown.
      */
     public static function write_line_fixed_length($filepath, $string, int $max_lines = 10) {
 
         file_put_contents($filepath, $string . PHP_EOL , FILE_APPEND | LOCK_EX);
 
-        if ( self::file_line_count($filepath) <= $max_lines ) {
+        // filesize() is cached per request by php; clear it so we see the line just written
+        clearstatcache( true, $filepath );
+        if ( @filesize( $filepath ) < $max_lines * 2048 ) {
             return;
         }
 
-        $firstline = false;
-        if($handle = fopen($filepath,'c+')){
-            if(!flock($handle,LOCK_EX)){fclose($handle);}
-            $offset = 0;
-            $len = filesize($filepath);
-            while(($line = fgets($handle,4096)) !== false){
-                if(!$firstline){$firstline = $line;$offset = strlen($firstline);continue;}
-                $pos = ftell($handle);
-                fseek($handle,$pos-strlen($line)-$offset);
-                fputs($handle,$line);
-                fseek($handle,$pos);
-            }
-            fflush($handle);
-            ftruncate($handle,($len-$offset));
-            flock($handle,LOCK_UN);
-            fclose($handle);
+        $handle = fopen( $filepath, 'c+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- logs are locked, seeked and streamed, which WP_Filesystem cannot do
+        if ( ! $handle ) {
+            return;
         }
+        if ( flock( $handle, LOCK_EX ) ) {
+            // another request may have trimmed it while we waited for the lock; check again
+            clearstatcache( true, $filepath );
+            if ( filesize( $filepath ) >= $max_lines * 2048 ) {
+                $lines = explode( PHP_EOL, rtrim( (string) stream_get_contents( $handle ), PHP_EOL ) );
+                ftruncate( $handle, 0 );
+                rewind( $handle );
+                fwrite( $handle, implode( PHP_EOL, array_slice( $lines, -$max_lines ) ) . PHP_EOL ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- logs are locked, seeked and streamed, which WP_Filesystem cannot do
+                fflush( $handle );
+            }
+            flock( $handle, LOCK_UN );
+        }
+        fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- logs are locked, seeked and streamed, which WP_Filesystem cannot do
     }
 
     public static function is_logged_in() {
@@ -348,6 +373,63 @@ class BottleUtils {
         }
 
         return false;
+    }
+
+    /**
+     * Signed requests from WordPress to its own site ("loopback" requests: the file editor's check
+     * after a save, Site Health's tests). Their user agent is "WordPress/x.y; https://site", which
+     * Bottle classes as a bot, and anyone can send that user agent. The Bottle plugin adds an
+     * X-Bottle-Loopback header to every request WordPress makes to its own host (see
+     * Bottle::sign_loopback_request) and the pipeline checks it here, so a real self-request can
+     * be told apart from a bot that only claims to be WordPress.
+     *
+     * Header value: "<unix time>.<hmac>". The hmac covers the time and the host, keyed with
+     * wp-config's AUTH_KEY and Bottle's own random key, neither of which leaves the server.
+     */
+    const LOOPBACK_HEADER = 'X-Bottle-Loopback';
+    const LOOPBACK_MAX_AGE = 300; // seconds either side of now, to allow for clock drift
+
+    private static function loopback_key() {
+        // Bottle's key is generated per site when the settings are saved; without it, don't sign
+        if ( ! defined( 'BOTTLE_POW_KEY' ) or BOTTLE_POW_KEY === '' ) {
+            return '';
+        }
+        return ( defined( 'AUTH_KEY' ) ? AUTH_KEY : '' ) . '|' . BOTTLE_POW_KEY;
+    }
+
+    // lower case, without a :port, so the sending url and the receiving Host header compare equal
+    private static function loopback_host( $host ) {
+        return strtolower( preg_replace( '/:\d+$/', '', (string) $host ) );
+    }
+
+    private static function loopback_signature( $timestamp, $host ) {
+        return hash_hmac( 'sha256', 'bottle-loopback|' . $timestamp . '|' . self::loopback_host( $host ), self::loopback_key() );
+    }
+
+    // the header value for a request to $host, or '' when there's no key to sign with
+    public static function loopback_header_value( $host ) {
+        if ( self::loopback_key() === '' ) {
+            return '';
+        }
+        $now = time();
+        return $now . '.' . self::loopback_signature( $now, $host );
+    }
+
+    // true when this request carries a valid, current signature for the host it was sent to
+    public static function is_signed_loopback() : bool {
+        $value = $_SERVER['HTTP_X_BOTTLE_LOOPBACK'] ?? ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- pattern-checked below, then only used in a hash_equals() comparison
+        if ( ! is_string( $value ) or self::loopback_key() === '' ) {
+            return false;
+        }
+        if ( ! preg_match( '/^(\d{1,12})\.([0-9a-f]{64})$/', $value, $m ) ) {
+            return false;
+        }
+        if ( abs( time() - (int) $m[1] ) > self::LOOPBACK_MAX_AGE ) {
+            return false;
+        }
+        $host = $_SERVER['HTTP_HOST'] ?? ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only used in a hash_equals() comparison
+        // hash_equals: compares in constant time, so the signature can't be guessed byte by byte
+        return hash_equals( self::loopback_signature( $m[1], $host ), $m[2] );
     }
 
     public static function get_random_string($length) {
@@ -407,15 +489,32 @@ class BottleUtils {
             return false;
         }
 
-        $upload_base = self::get_settings_path();
-        if ( $bot_list and self::test_filesystem_direct() ) {
-            // validate file exists
-            $result = self::checkip( $ip, $upload_base . '/ips-' . $bot_list . '.php' );
-            $result_str = ($result) ? 'found' : 'not found';
-            BottleUtils::debug_log('checking ip list ' . $bot_list . ' ' . $ip . ' result: ' . $result_str);
-            return ($result !== null) ? $result : false;
+        if ( ! $bot_list ) {
+            return false;
         }
-        return false;
+
+        // A crawler sends many requests from a few IPs, and each check reads and parses the whole
+        // list file, so the verdict is cached for an hour, the same as the cron's refresh interval. The
+        // list file's modification time is part of the key, so when the cron writes a changed list the
+        // old verdicts are ignored straight away (the cron leaves the file alone when nothing changed).
+        // Only with a persistent object cache: as transients, every new IP would add database rows.
+        $file = self::get_settings_path() . '/ips-' . $bot_list . '.php';
+        $use_cache = wp_using_ext_object_cache();
+        $cache_key = BOTTLE_PREFIX . '_ipv_' . $bot_list . '_' . (int) @filemtime( $file ) . '_' . md5( $ip );
+        if ( $use_cache ) {
+            $cached = self::data_get( $cache_key );
+            if ( $cached === 'y' or $cached === 'n' ) {
+                return $cached === 'y';
+            }
+        }
+
+        $result = (bool) self::checkip( $ip, $file );
+        BottleUtils::debug_log('checking ip list ' . $bot_list . ' ' . $ip . ' result: ' . ( $result ? 'found' : 'not found' ));
+
+        if ( $use_cache ) {
+            self::data_set( $cache_key, $result ? 'y' : 'n', HOUR_IN_SECONDS );
+        }
+        return $result;
     }
 
     // https://stackoverflow.com/questions/79170648/how-can-i-check-if-incoming-ip-is-within-a-subnet-mask-using-php
@@ -432,18 +531,12 @@ class BottleUtils {
             return false;
         }
 
-        if ( self::test_filesystem_direct() ) {
-            $fs = new WP_Filesystem_Direct( null );
-
-            // make sure the IP file actually exists
-            if ( $fs->exists( $file_path ) ) {
-                $whitelist = $fs->get_contents_array( $file_path );
-                unset($fs);
-            } else {
-                unset($fs);
-                return false;
-            }
+        // a plain read: loading wp-admin's filesystem classes on every bot request just to read a
+        // small local file cost more than the read itself
+        if ( ! is_readable( $file_path ) ) {
+            return false;
         }
+        $whitelist = file( $file_path );
 
         // handle some conditions where the data may not be available
         if ( ! $whitelist or ! is_array( $whitelist ) ) {

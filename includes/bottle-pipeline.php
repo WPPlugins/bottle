@@ -10,7 +10,11 @@
  * ╚═════╝  ╚═════╝    ╚═╝      ╚═╝   ╚══════╝╚══════╝
  */
 defined( 'ABSPATH' ) or die( 'Error' );
-defined( 'BOTTLE_POW_DIFFICULTY' ) or define( 'BOTTLE_POW_DIFFICULTY', 5 ); // look for a hash with '00000----'
+defined( 'BOTTLE_POW_DIFFICULTY' ) or define( 'BOTTLE_POW_DIFFICULTY', 5 ); // legacy puzzle format only: a sha512 hash with '00000----'
+// built-in proof-of-work: BOTTLE_POW_PUZZLES small puzzles, each needing a sha256 hash with
+// BOTTLE_POW_BITS leading zero bits (8 x 16 bits = about 524k hashes in total, on average)
+defined( 'BOTTLE_POW_BITS' ) or define( 'BOTTLE_POW_BITS', 16 );
+defined( 'BOTTLE_POW_PUZZLES' ) or define( 'BOTTLE_POW_PUZZLES', 8 );
 define( 'BOTTLE_PIPELINE_LOADED', true );
 define( 'BOTTLE_PREFIX', 'bottle' );
 
@@ -38,8 +42,10 @@ if (
 	/* if this is a public website non-ajax request */
 	( ! $bottle_request->is_ajax and ! $bottle_request->is_admin and ! $bottle_request->is_cron )
 	or
-	/* or a non-authenticated ajax request - such as someone spamming /wp-admin/admin-ajax.php */
-	( $bottle_request->is_ajax and $bottle_request->is_admin and ! $bottle_request->is_logged_in )
+	/* or an ajax request - such as someone spamming /wp-admin/admin-ajax.php. Requests with a login
+	   cookie are included because the cookie can't be verified yet; the pipeline defers until init
+	   and excludes verified users there. */
+	( $bottle_request->is_ajax and $bottle_request->is_admin )
  ) {
 	try {
 		new BottlePipeline( $bottle_request );
@@ -47,7 +53,7 @@ if (
 		BottleUtils::debug_log( '!!! error starting bottle !!!' );
 	}
 } else {
-	if ( ! defined('BOTTLE_DEBUG_LOGGING_ENABLED') or BOTTLE_DEBUG_LOGGING_ENABLED ) {
+	if ( BottleUtils::debug_enabled() ) {
 		BottleUtils::debug_log( '=========== skipping bottle =========> ' . $bottle_request->url . ($bottle_request->is_logged_in ? sprintf(' user: %s', $bottle_request->logged_in_username) : '') );
 	}
 }
@@ -106,6 +112,8 @@ class BottlePipeline {
 	public $pow_data_timeout =					false;
 	public $pow_data_length = 					false;
 	public $pow_difficulty = 					false; // hardcoded; not a setting
+	public $pow_bits = 							false; // hardcoded; not a setting
+	public $pow_puzzles = 						false; // hardcoded; not a setting
 	public $pow_turnstile_site_key =			false;
 	public $pow_turnstile_secret_key = 			false;
 
@@ -181,6 +189,8 @@ class BottlePipeline {
 		$this->pow_data_timeout =					BottleUtils::safe_const('BOTTLE_POW_DATA_TIMEOUT');
 		$this->pow_data_length = 					BottleUtils::safe_const('BOTTLE_POW_DATA_LENGTH');
 		$this->pow_difficulty = 					BottleUtils::safe_const('BOTTLE_POW_DIFFICULTY'); // hardcoded; not a setting
+		$this->pow_bits = 							BottleUtils::safe_const('BOTTLE_POW_BITS'); // hardcoded; not a setting
+		$this->pow_puzzles = 						BottleUtils::safe_const('BOTTLE_POW_PUZZLES'); // hardcoded; not a setting
 		$this->pow_turnstile_site_key =				BottleUtils::safe_const('BOTTLE_POW_TURNSTILE_SITE_KEY');
 		$this->pow_turnstile_secret_key =			BottleUtils::safe_const('BOTTLE_POW_TURNSTILE_SECRET_KEY');
 
@@ -250,6 +260,72 @@ class BottlePipeline {
 		$this->run_tests( $exclude_tests );
 
 		/* ---- end early early exit checks ---- */
+
+		// A request that identifies as a bot is treated as logged out, so its login cookie isn't
+		// checked: deferring would let any bot that sends a (possibly forged) cookie make WordPress
+		// load fully before it's throttled. The exception is WordPress's own requests to this site
+		// (they identify as the "WordPress" bot and can carry an admin's cookie), recognised by
+		// Bottle's signature header; those are excluded outright by the Loopback exclude test above.
+		if ( isset( $_SERVER['HTTP_X_BOTTLE_LOOPBACK'] ) ) {
+			BottleUtils::debug_log( 'X-Bottle-Loopback header: ' . ( BottleUtils::is_signed_loopback() ? 'valid' : 'NOT valid' ) . ' ' . $this->req->path );
+		}
+		if ( $this->req->is_bot and $this->req->is_logged_in and ! BottleUtils::is_signed_loopback() ) {
+			BottleUtils::debug_log( 'bot with a login cookie; treating as logged out ' . $this->req->path );
+			$this->req->is_logged_in = false;
+			$this->req->logged_in_username = '';
+		}
+
+		// The request carries a wordpress_logged_in cookie, but this early (before pluggable.php)
+		// it cannot be validated, and it's trivially forged. Defer the rest of the pipeline to
+		// init, where is_user_logged_in() can verify it. Genuine users are then excluded before
+		// any counting (as before); forged cookies get the full pipeline.
+		if ( ! $this->skip_the_rest and $this->verified_login_status() === null ) {
+			BottleUtils::debug_log( 'deferring pipeline until login cookie can be verified' );
+			add_action( 'init', [ $this, 'run_deferred' ], 0 );
+			return;
+		}
+
+		$this->run_main();
+	}
+
+	/**
+	 * true: verified logged-in user; false: not logged in; null: a login cookie is present
+	 * but can't be verified yet because pluggable.php hasn't loaded.
+	 */
+	public function verified_login_status() {
+		if ( ! $this->req->is_logged_in ) {
+			return false;
+		}
+		if ( ! function_exists( 'is_user_logged_in' ) ) {
+			return null;
+		}
+		return is_user_logged_in();
+	}
+
+	/**
+	 * runs on init when the pipeline was deferred to verify a login cookie
+	 */
+	public function run_deferred() {
+		if ( is_user_logged_in() ) {
+			BottleUtils::debug_log( '=========== skipping bottle (verified logged in) ===========> ' . $this->req->path );
+			// the Authenticated exclude test already ran in the constructor and recorded "not
+			// excluded" (the cookie couldn't be verified then); correct its result for the requests log
+			foreach ( $this->pipeline_exclude_results as $r ) {
+				if ( $r->test == 'Authenticated' ) {
+					$r->result = BOTTLE_RESULT_EXCLUDE;
+					$r->run_status = BOTTLE_RUN_COMPLETE;
+				}
+			}
+			$this->skip_the_rest = true;
+		} else {
+			BottleUtils::debug_log( '!!! login cookie present but not valid; running bottle ' . $this->req->path );
+			$this->req->is_logged_in = false;
+			$this->req->logged_in_username = '';
+		}
+		$this->run_main();
+	}
+
+	private function run_main() {
 
 		if ( ! $this->skip_session_tests ) {
 			$this->init_session();
@@ -330,11 +406,14 @@ class BottlePipeline {
 		} else {
 			$session_id = $session->create_new_session();
 			BottleUtils::debug_log(' * new session id: ' . $session_id);
+			// only a new session needs a start time. It used to be rewritten on every request, which
+			// changed the token and forced a new Set-Cookie on every response; the value is only
+			// read into an unused $elapsed in the session request-rate test
+			$session->set_session_var($this->prefix . '_start_time', time());
 		}
 		
 		$this->session_id = $session_id;
 		$this->session = $session;
-		$this->session->set_session_var($this->prefix . '_start_time', time());
 
 		return;
 	}
@@ -446,6 +525,15 @@ class BottlePipeline {
 		// Prevent caching
 		$this->nocache_headers();
 
+		// set the status before any output. On the post-404 (template_redirect) path WordPress has
+		// already sent a full "HTTP/1.1 404 Not Found" status line via status_header(), which
+		// http_response_code() does not replace, so the throttle page went out as a 404.
+		if ( function_exists('status_header') ) {
+			status_header(429);
+		} else {
+			http_response_code(429);
+		}
+
 		//echo '<h1>Throttled, please try again in a few minutes</h1>';
 		printf( '<h1>%s</h1>',
 			esc_html( BottleUtils::safe_const('BOTTLE_STR_THROTTLED', 'Throttled, please try again in a few minutes') )
@@ -454,7 +542,6 @@ class BottlePipeline {
 			echo esc_html($message);
 		}
 		$this->session->persist_session();
-		http_response_code(429);
 		$this->finish();
 		exit(); // <------ abort
 	}
@@ -590,7 +677,7 @@ class BottlePipeline {
 				}
 			}
 
-			BottleUtils::write_line_fixed_length($path, implode('|', [$nowstr, $this->req->ip, $action, $this->req->path, $this->req->user_agent, $exclude_str, $session_str, $request_str, $pow_str]), 10);
+			BottleUtils::write_line_fixed_length($path, implode('|', [$nowstr, BottleUtils::log_field($this->req->ip), $action, BottleUtils::log_field($this->req->path), BottleUtils::log_field($this->req->user_agent), $exclude_str, $session_str, $request_str, $pow_str]), 25); // 25: one full page on the Requests tab
 		}
 
 		// idea: track avg load time and if it increases, or exceeds a certain reasonable threshold, throttle

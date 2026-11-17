@@ -46,8 +46,9 @@ class BottleTestRequestPerBotRequestRate extends BottleTestRequestPre404 {
                 $remaining = 0;
                 $elapsed = 0;
 
-                $count = BottleUtils::count_get( $this->pipeline->prefix . '_bot_rate_' . $this->pipeline->req->agent_token );
-                $start = BottleUtils::time_get( $this->pipeline->prefix . '_bot_rate_' . $this->pipeline->req->agent_token . '_measurement' );
+                // the count and the time its window started, fetched together in one cache round trip
+                $key = $this->pipeline->prefix . '_bot_rate_' . $this->pipeline->req->agent_token;
+                [ $count, $start ] = BottleUtils::data_get_multiple( [ $key, $key . '_measurement' ] );
 
                 $remaining = (intval($start) + $this->pipeline->rate_per_bot_measurement_window) - time();
 
