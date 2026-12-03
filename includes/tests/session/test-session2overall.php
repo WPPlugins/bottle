@@ -14,8 +14,8 @@ class BottleTestSessionOverall extends BottleTestSessionBase {
 
 		if ( $this->pipeline->overall_enabled and !empty($this->pipeline->overall_uri_list) ) {
 
-			preg_match('/(' . $this->pipeline->overall_uri_list . ')/', $this->pipeline->req->path, $matches, PREG_OFFSET_CAPTURE);
-			if ( $matches ) {
+			// /path matches the start, * anything, other text anywhere (no extension matching)
+			if ( BottleUtils::path_list_match( (string) $this->pipeline->req->path, $this->pipeline->overall_uri_list, false ) !== '' ) {
                 return parent::should_run();
             } else {
                 $this->result->result = BOTTLE_RESULT_OK;

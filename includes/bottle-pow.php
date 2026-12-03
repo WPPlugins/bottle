@@ -8,6 +8,11 @@ class BottlePow {
     private $prefix = '_bottle';
     private $pipeline;
 
+    // the debug screen (/bottle-debug-pow) only: why verify_pow() refused the answer it was sent,
+    // and the line it shows about that answer
+    public $last_problem = '';
+    public $debug_result = '';
+
     public function __construct( &$pipeline ) {
 
         $this->cookie = (isset($_COOKIE[$this->get_pow_key()])) ? sanitize_text_field(wp_unslash($_COOKIE[$this->get_pow_key()])) : false;
@@ -24,6 +29,11 @@ class BottlePow {
             return true;
         }
         return false;
+    }
+
+    // the debug screen checks the answer it was sent, not a verification the session already holds
+    public function forget_session_verification() {
+        $this->pipeline->session->unset_session_var( $this->prefix . '_pow_verified' );
     }
 
     public function try_to_reset_pow_data() {
@@ -83,7 +93,16 @@ class BottlePow {
 
                 BottleUtils::debug_log('checking turnstile... ' . $this->cookie);
                 $validation = $this->validateTurnstile( $this->cookie, $secret, $remoteip );
-                if ( $validation['success'] ) {
+                // Cloudflare only says the widget was solved somewhere with this site key; check it was
+                // solved on this site, for this visitor's challenge (see turnstile_reply_problem)
+                $problem = '';
+                if ( $validation['success'] and ! in_array( $secret, self::TURNSTILE_TEST_SECRETS, true ) ) {
+                    $problem = self::turnstile_reply_problem( $validation, $this->turnstile_cdata(), $this->turnstile_hosts() );
+                    if ( $problem !== '' ) {
+                        BottleUtils::debug_log( '* turnstile token rejected: ' . $problem . ' ip: ' . $this->pipeline->req->ip );
+                    }
+                }
+                if ( $validation['success'] and $problem === '' ) {
                     // success
                     $this->pipeline->session->set_session_var($this->prefix . '_pow_verified', time());
                     $this->pipeline->record_pow( 'Solved', false ); // throttle:false
@@ -93,6 +112,7 @@ class BottlePow {
                     return true;
                 } else {
                     // invalid token show error
+                    $this->last_problem = $problem !== '' ? $problem : 'Cloudflare: ' . implode( ', ', (array) ( $validation['error-codes'] ?? [] ) );
                     BottleUtils::debug_log('* invalid turnstile token *');
                     $this->pipeline->record_pow( 'Failed', true ); // throttle:true
                     return false;
@@ -245,10 +265,6 @@ class BottlePow {
         /* clamp(min, preferred, max): the logo text scales with the screen width (vw) between 6.5px and 13px */
         .bottle-logo { margin: 0 auto; color: #276d27; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: clamp(6.5px, 2.55vw, 13px); line-height: 1.15; text-align: left; display: inline-block; }
         .bottle-divider { height: 1px; margin: 24px 0 20px; background: #eceff3; }
-        .bottle-action { margin: 0 0 18px; }
-        .bottle-action button { min-height: 40px; padding: 0 22px; font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1; color: #fff; background: #276d27; border: 0; border-radius: 8px; cursor: pointer; }
-        .bottle-action button:hover { background: #1f5a1f; }
-        .bottle-action button:disabled { opacity: .55; cursor: default; }
         .bottle-stage { display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; }
         .bottle-status { min-height: 2.6em; font-size: 15px; line-height: 1.3; color: #3c4655; }
         .bottle-status a { color: #276d27; font-weight: 600; }
@@ -275,6 +291,9 @@ class BottlePow {
         .is-blocked .bottle-verify, .is-blocked .bottle-verify:hover { cursor: not-allowed; opacity: .55; border-color: #dfe3e8; }
         .is-blocked .bottle-verify:hover .bottle-verify__box { border-color: #8c95a1; }
         .is-blocked .bottle-status { color: #a15c07; }
+        /* the debug screen\'s result, centred on the divider line: it takes no height of its own */
+        .bottle-divider--debug { position: relative; overflow: visible; }
+        .bottle-divider--debug span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 100%; padding: 0 10px; background: #fff; font-size: 12px; line-height: 1.4; color: #5b6573; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         @media screen and (max-width: 420px) {
             .bottle-card { padding: 24px 16px 20px; }
         }
@@ -310,12 +329,14 @@ class BottlePow {
      * Renders the challenge page. One renderer for both challenge types: the card, logo, status line,
      * cookie helpers and cookie check are shared; only the "stage" differs:
      *  - built-in proof-of-work: a "verify you are human" checkbox that starts the solver when ticked
-     *    (it never solves automatically, so $auto doesn't apply)
-     *  - cloudflare turnstile (when both keys are set): the turnstile widget, rendered on load when
-     *    $auto, otherwise behind an "access website" button
+     *  - cloudflare turnstile (when both keys are set): the turnstile widget, rendered on load
      * Either way the answer is handed back in a cookie, so nothing starts unless cookies work.
+     *
+     * $debug: the debug screen (/bottle-debug-pow). It looks the same, but a solved challenge doesn't
+     * reload the page by itself (that would start Turnstile again, in a loop): its Continue link
+     * sends the answer, and the result of checking it shows on the divider ($debug_result).
      */
-    public function write_page( $auto = true ) {
+    public function write_page( $debug = false ) {
 
         // `&&`, not `and`: `and` binds more loosely than `=`, so `$x = $a and $b` would set $x to $a alone
         $turnstile = $this->pipeline->pow_turnstile_site_key && $this->pipeline->pow_turnstile_secret_key;
@@ -344,12 +365,10 @@ class BottlePow {
         <div class="bottle-card">
             <?php echo $this->page_logo(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static markup ?>
 
+            <?php if ( $this->debug_result !== '' ) { // written on the divider line, so the card stays the same size ?>
+            <div class="bottle-divider bottle-divider--debug"><span title="<?php echo esc_attr( 'Last answer: ' . $this->debug_result ); ?>"><?php echo esc_html( 'Last answer: ' . $this->debug_result ); ?></span></div>
+            <?php } else { ?>
             <div class="bottle-divider"></div>
-
-            <?php if ( $turnstile and ! $auto ) { ?>
-            <div class="bottle-action">
-                <button type="button" data-process><?php echo $this->str('BOTTLE_STR_ACCESS', 'Access Website'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- str() returns esc_html() ?></button>
-            </div>
             <?php } ?>
 
             <div class="bottle-stage<?php echo $turnstile ? ' bottle-stage--turnstile' : '' ?>">
@@ -357,6 +376,7 @@ class BottlePow {
                 <div
                     id="turnstile-container"
                     data-sitekey="<?php echo esc_html($this->pipeline->pow_turnstile_site_key) ?>"
+                    data-cdata="<?php echo esc_attr( $this->turnstile_cdata() ) ?>"
                     data-theme="light"
                     data-size="normal"
                     data-callback="onTurnstileSuccess"
@@ -390,7 +410,10 @@ class BottlePow {
             date.setTime(date.getTime() + (minutes*60*1000));
             expires = "; expires=" + date.toUTCString();
         }
-        document.cookie = name + "=" + (value || "")  + expires + "; path=/";
+        // SameSite=Lax: only sent with this site's own requests and top-level arrivals. Secure
+        // whenever this page is on https (decided here, so it's right behind a proxy that ends tls)
+        const secure = ( location.protocol === 'https:' ) ? "; Secure" : "";
+        document.cookie = name + "=" + (value || "")  + expires + "; path=/; SameSite=Lax" + secure;
     }
 
     // document.cookie is one string, "a=1; b=2". Adding "; " to the front lets every cookie,
@@ -434,6 +457,10 @@ class BottlePow {
             return false;
         }
         showStatus(msgDone);
+<?php if ( $debug ) { ?>
+        // the debug screen: the Continue link sends the answer, so a solve can't reload this page in a loop
+        return true;
+<?php } ?>
         location.href = `<?php echo $url; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_html( home_url( sanitize_url() ) ) applied above ?>`;
         return true;
     }
@@ -478,14 +505,7 @@ class BottlePow {
     }
 
     if ( canStart ) {
-    <?php if ( $auto ) { ?>
         window.addEventListener('load', startTurnstile);
-    <?php } else { ?>
-        process.addEventListener('click', () => {
-            process.disabled = true;
-            startTurnstile();
-        });
-    <?php } ?>
     }
 <?php } else { ?>
 
@@ -707,7 +727,72 @@ class BottlePow {
         <?php
     }
 
+    // Cloudflare's test secret keys answer every token with hostname "example.com" and no cData,
+    // so the hostname and cData checks are skipped for them
+    const TURNSTILE_TEST_SECRETS = [
+        '1x0000000000000000000000000000000AA', // always passes
+        '2x0000000000000000000000000000000AA', // always fails
+        '3x0000000000000000000000000000000AA', // yields a "token already spent" error
+    ];
+
+    /**
+     * The cData given to this visitor's Turnstile widget, which Cloudflare returns with the answer:
+     * a keyed hash of the Bottle session the challenge was shown to. An answer is only accepted
+     * from that session, so a token solved elsewhere (a solving service, another visitor, a page
+     * someone else was shown) is refused. Turnstile allows letters, digits, - and _ (up to 255).
+     */
+    private function turnstile_cdata() : string {
+        $key = ( defined( 'AUTH_KEY' ) ? AUTH_KEY : '' ) . '|' . BottleUtils::safe_const( 'BOTTLE_POW_KEY', '' );
+        return substr( hash_hmac( 'sha256', 'bottle-turnstile|' . (string) $this->pipeline->session_id, $key ), 0, 32 );
+    }
+
+    // this site's host names, lower case and without a :port: the request's own, and the home and
+    // site urls' (which can differ, such as www.example.com and example.com)
+    private function turnstile_hosts() : array {
+        $hosts = [ (string) ( $_SERVER['HTTP_HOST'] ?? '' ) ]; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only compared against Cloudflare's reply
+        if ( function_exists( 'home_url' ) ) {
+            $hosts[] = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+            $hosts[] = (string) wp_parse_url( site_url(), PHP_URL_HOST );
+        }
+        $hosts = array_map( function( $host ) {
+            return strtolower( preg_replace( '/:\d+$/', '', trim( $host ) ) );
+        }, $hosts );
+        return array_values( array_unique( array_filter( $hosts, 'strlen' ) ) );
+    }
+
+    /**
+     * Why a successful Turnstile reply doesn't count for this request, or '' when it does.
+     * Cloudflare's siteverify only says the widget was solved with this site key. Its reply also
+     * says where (hostname: the page the widget was on) and carries the cData the widget was given:
+     *  - hostname must be this site; solving services often solve the widget on their own pages
+     *  - cData must be the one made for this visitor's session (turnstile_cdata)
+     */
+    public static function turnstile_reply_problem( array $reply, string $cdata, array $hosts ) : string {
+        $hostname = strtolower( (string) ( $reply['hostname'] ?? '' ) );
+        if ( $hostname === '' or ! in_array( $hostname, $hosts, true ) ) {
+            return 'solved on another host (' . ( $hostname !== '' ? $hostname : 'none given' ) . ')';
+        }
+        // hash_equals: compares in constant time
+        if ( $cdata === '' or ! hash_equals( $cdata, (string) ( $reply['cdata'] ?? '' ) ) ) {
+            return 'solved for another session';
+        }
+        return '';
+    }
+
     private function validateTurnstile($token, $secret, $remoteip = null) {
+        // a failed check runs again in the same request (the pipeline checks for an answer before
+        // and after the throttles), and Cloudflare accepts a token only once, so the second call
+        // would only fail with "already spent": reuse the first answer instead of calling again
+        static $checked = [];
+        $memo = md5( (string) $token );
+        if ( isset( $checked[ $memo ] ) ) {
+            return $checked[ $memo ];
+        }
+        $checked[ $memo ] = $this->call_siteverify( $token, $secret, $remoteip );
+        return $checked[ $memo ];
+    }
+
+    private function call_siteverify($token, $secret, $remoteip = null) {
         $url = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
         $data = [

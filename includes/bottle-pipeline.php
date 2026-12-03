@@ -74,7 +74,9 @@ class BottlePipeline {
     public $notfound_measurement_window =      	false; //MINUTE_IN_SECONDS;
 	public $notfound_per_ip = 					false; //10;
 	public $notfound_per_path = 				false; //10;
-    public $notfound_uri_list =                	false; //'.gif|.jpg|.png|.css|.php';
+	public $notfound_ignore_list =				false; // 404s that never count
+	public $notfound_instant_enabled =			false;
+	public $notfound_instant_list =				false; // one request for these refuses the IP
 
 	// request rate on a per-IP basis
 	public $rate_per_ip_enabled =					false;
@@ -94,6 +96,8 @@ class BottlePipeline {
 	public $overall_throttle_request_limit = 	false; //50;
     public $overall_uri_list =                 	false;
 	public $overall_force_pow = 				false;
+	public $overall_concurrent_limit =			0; // Page matching cap; 0 for no limit
+	private $busy =								false; // refused by Page matching cap, for the requests log
 	
 	// throttle when number of requests exceeds session per IP count within a specified timeframe
 	public $session_per_ip_enabled = 			false;
@@ -153,7 +157,10 @@ class BottlePipeline {
 		$this->notfound_measurement_window =    	BottleUtils::safe_const('BOTTLE_NOTFOUND_MEASUREMENT_TIME_SECONDS'); //MINUTE_IN_SECONDS;
 		$this->notfound_per_ip = 					BottleUtils::safe_const('BOTTLE_NOTFOUND_REQUESTS_PER_IP_COUNT'); //10;
 		$this->notfound_per_path =				 	BottleUtils::safe_const('BOTTLE_NOTFOUND_REQUESTS_PER_PATH_COUNT'); //10;
-		$this->notfound_uri_list =              	BottleUtils::safe_const('BOTTLE_NOTFOUND_URI_LIST'); //'.gif|.jpg|.png|.css|.php';
+		// the recommended entries the site uses, then its own (BottleDefaults)
+		$this->notfound_ignore_list =				BottleDefaults::effective( BottleDefaults::NOTFOUND_IGNORE, BottleUtils::safe_const('BOTTLE_NOTFOUND_IGNORE_DEFAULTS', 1), BottleUtils::safe_const('BOTTLE_NOTFOUND_IGNORE_OFF', ''), BottleUtils::safe_const('BOTTLE_NOTFOUND_IGNORE_LIST', '') );
+		$this->notfound_instant_enabled =			BottleUtils::safe_const('BOTTLE_NOTFOUND_INSTANT_ENABLED');
+		$this->notfound_instant_list =				BottleDefaults::effective( BottleDefaults::NOTFOUND_INSTANT, BottleUtils::safe_const('BOTTLE_NOTFOUND_INSTANT_DEFAULTS', 1), BottleUtils::safe_const('BOTTLE_NOTFOUND_INSTANT_OFF', ''), BottleUtils::safe_const('BOTTLE_NOTFOUND_INSTANT_LIST', '') );
 
 		$this->rate_per_ip_enabled =				BottleUtils::safe_const('BOTTLE_RATE_PER_IP_ENABLED');
 		$this->rate_per_ip_measurement_window = 	BottleUtils::safe_const('BOTTLE_RATE_PER_IP_MEASUREMENT_TIME_SECONDS');
@@ -169,8 +176,9 @@ class BottlePipeline {
 		$this->overall_enabled =					BottleUtils::safe_const('BOTTLE_OVERALL_MATCHING_ENABLED');
 		$this->overall_measurement_window = 		BottleUtils::safe_const('BOTTLE_OVERALL_MATCHING_MEASUREMENT_TIME_SECONDS'); //MINUTE_IN_SECONDS * 2;
 		$this->overall_throttle_request_limit = 	BottleUtils::safe_const('BOTTLE_OVERALL_MATCHING_REQUESTS_COUNT'); //50;
-		$this->overall_uri_list =                 	BottleUtils::safe_const('BOTTLE_OVERALL_MATCHING_URLS');
+		$this->overall_uri_list =                 	BottleUtils::safe_const('BOTTLE_OVERALL_MATCHING_URLS', ''); // see BottleUtils::path_list_match
 		$this->overall_force_pow = 					BottleUtils::safe_const('BOTTLE_OVERALL_FORCE_POW'); //0
+		$this->overall_concurrent_limit =			(int) BottleUtils::safe_const('BOTTLE_OVERALL_CONCURRENT_LIMIT', 0);
 		
 		// throttle when number of requests exceeds session per IP count within a specified timeframe
 		$this->session_per_ip_enabled = 			BottleUtils::safe_const('BOTTLE_SESSION_PER_IP_ENABLED');
@@ -196,9 +204,9 @@ class BottlePipeline {
 
 		// Exclude
 		$this->exclude_matching_enabled = 			BottleUtils::safe_const('BOTTLE_EXCLUDE_MATCHING_ENABLED');
-		$this->exclude_uri_list = 					BottleUtils::safe_const('BOTTLE_EXCLUDE_MATCHING_URLS'); // begins with
-		$this->exclude_uri_list_contains =			BottleUtils::safe_const('BOTTLE_EXCLUDE_MATCHING_URLS_CONTAINS');
-		$this->exclude_ips_list = 					BottleUtils::safe_const('BOTTLE_EXCLUDE_MATCHING_IPS');
+		$this->exclude_uri_list = 					BottleUtils::pattern_list( BottleUtils::safe_const('BOTTLE_EXCLUDE_MATCHING_URLS', ''), true ); // begins with
+		$this->exclude_uri_list_contains =			BottleUtils::pattern_list( BottleUtils::safe_const('BOTTLE_EXCLUDE_MATCHING_URLS_CONTAINS', '') );
+		$this->exclude_ips_list = 					BottleUtils::safe_const('BOTTLE_EXCLUDE_MATCHING_IPS', ''); // see BottleUtils::ip_list_match
 		$this->exclude_infrastructure =				BottleUtils::safe_const('BOTTLE_EXCLUDE_INFRASTRUCTURE');
 
 		// Logging
@@ -341,16 +349,27 @@ class BottlePipeline {
 			require 'bottle-pow.php';
 			preg_match('/^\/(bottle-debug-pow)(.*)/', $this->req->path, $matches, PREG_OFFSET_CAPTURE);
 			if ( $matches ) {
+				// the challenge page as visitors see it (Turnstile starts on load). A solved challenge
+				// doesn't reload this page by itself; its Continue link sends the answer, which is
+				// checked here and the result shown on the page (BottlePow::write_page)
 				BottleUtils::debug_log('debug screen');
 				$pow = new BottlePow( $this );
-				$pow->verify_pow( $this->pow_difficulty );
-				$this->exit_pipeline_with_pow( $pow, false );
+				$answer = $pow->has_pow_cookie_to_check();
+				if ( $answer ) {
+					$pow->forget_session_verification();
+					$pow->debug_result = $pow->verify_pow( $this->pow_difficulty )
+						? 'accepted'
+						: 'refused: ' . ( $pow->last_problem !== '' ? $pow->last_problem : 'wrong or expired solution' );
+				}
+				$this->exit_pipeline_with_pow( $pow, true );
 				exit();
 			}
 
 			$pow = new BottlePow( $this );
 			if ( $pow->verify_pow( $this->pow_difficulty ) ) {
 				BottleUtils::debug_log('pipeline pow verified');
+				// past proof-of-work, so the page will run: count it against the cap
+				$this->enter_matching_cap();
 				$this->exit_pipeline_clean();
 				return;
 			}
@@ -374,6 +393,9 @@ class BottlePipeline {
 		foreach ($this->pipeline_request_results as $r) {
 			$this->process_result($r);
 		}
+
+		// nothing refused it, so the page will run: count it against the cap
+		$this->enter_matching_cap();
 
 		add_action('template_redirect', [$this, 'do_http_test']);
 
@@ -439,7 +461,7 @@ class BottlePipeline {
 				$pow = new BottlePow( $this );
 				if ( ! $pow->has_pow_cookie_to_check() ) {
 					//http_response_code(429); // this caused performance problem
-					BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $this->req->is_verifiable_bot, $result->reason, $result->uri );
+					BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $this->req->is_verifiable_bot, $result->reason, $result->uri, $result->detail );
 					$this->exit_pipeline_with_pow( $pow );
 					exit();
 				} else if ( $pow->verify_pow( $this->pow_difficulty )) {
@@ -447,7 +469,7 @@ class BottlePipeline {
 					BottleUtils::debug_log(' --->>> bottle humanity permitted <<<--- ' . $this->req->ip . ' ' . $this->session_id . ' ' . $this->req->path);
 				} else {
 					//http_response_code(429); // this caused performance problem
-					BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $this->req->is_verifiable_bot, $result->reason, $result->uri );
+					BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $this->req->is_verifiable_bot, $result->reason, $result->uri, $result->detail );
 					$this->exit_pipeline_with_pow( $pow );
 					exit();
 				}
@@ -455,11 +477,11 @@ class BottlePipeline {
 		}
 
 		if ( $result->result == BOTTLE_RESULT_THROTTLE ) {
-			BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $this->req->is_verifiable_bot, $result->reason, $result->uri );
+			BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $this->req->is_verifiable_bot, $result->reason, $result->uri, $result->detail );
 			$this->exit_pipeline_with_throttle( $result->message );
 			exit();
 		} else if ( $result->result == BOTTLE_RESULT_BLOCK ) {
-			BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $this->req->is_verifiable_bot, $result->reason, $result->uri );
+			BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $this->req->is_verifiable_bot, $result->reason, $result->uri, $result->detail );
 			$this->exit_pipeline_abrupt();
 			exit();
 		} else {
@@ -498,14 +520,14 @@ class BottlePipeline {
 	// is what saves cpu and allows us to handle higher traffic volume
 
 	// present the PoW page:
-	public function exit_pipeline_with_pow( $pow, $auto = true ) {
+	public function exit_pipeline_with_pow( $pow, $debug = false ) {
 
 		// Prevent caching
 		$this->nocache_headers();
 
 		$data = $pow->try_to_reset_pow_data();
 		$this->session->persist_session();
-		$pow->write_page( $auto );
+		$pow->write_page( $debug );
 
 		/**
 		 * note that record_pow with throttle:true will display the overall action in the requests log as "Throttle".
@@ -542,6 +564,70 @@ class BottlePipeline {
 			echo esc_html($message);
 		}
 		$this->session->persist_session();
+		$this->finish();
+		exit(); // <------ abort
+	}
+
+	/**
+	 * Page matching cap: a request for an Overall matching URL that's about to run the page
+	 * (it got past the throttle or proof-of-work) is counted while it runs, and refused with the
+	 * busy page when the cap is already reached. Requests Bottle excludes (logged-in users, the
+	 * exclusion lists) aren't counted, and neither are refusals or the proof-of-work page, which
+	 * exit before this. Needs a persistent object cache; see BottleUtils::concurrent_enter().
+	 */
+	private function enter_matching_cap() {
+		if ( ! $this->overall_enabled or $this->overall_concurrent_limit <= 0 or $this->is_excluded() ) {
+			return;
+		}
+		if ( BottleUtils::path_list_match( (string) $this->req->path, $this->overall_uri_list, false ) === '' ) {
+			return;
+		}
+		$counted = BottleUtils::concurrent_enter( $this->prefix . '_overall_running', $this->overall_concurrent_limit );
+		if ( $counted === false ) {
+			BottleUtils::debug_log( 'busy: ' . $this->overall_concurrent_limit . ' matching pages already running ' . $this->req->path );
+			BottleUtils::log( $this->req->ip, $this->req->user_agent, $this->req->is_bot, $this->req->is_verified_bot, $this->req->is_verifiable_bot, BOTTLE_REASON_BUSY, $this->req->path );
+			$this->exit_pipeline_busy();
+			exit();
+		}
+		if ( $counted !== '' ) {
+			// a shutdown function runs however the request ends: normally, exit(), or a fatal error
+			register_shutdown_function( [ 'BottleUtils', 'concurrent_leave' ], $counted );
+		}
+	}
+
+	// whether an exclude test (or the verified login, see run_deferred) excluded this request
+	private function is_excluded() : bool {
+		foreach ( $this->pipeline_exclude_results as $r ) {
+			if ( $r->result == BOTTLE_RESULT_EXCLUDE ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The busy page for Page matching cap: 503 with Retry-After, which tells crawlers (search
+	 * engines included) it's temporary, and a page that reloads itself for people. Sent before
+	 * WordPress loads the theme and plugins, so it costs next to nothing.
+	 */
+	public function exit_pipeline_busy() {
+		$this->busy = true;
+		$this->nocache_headers();
+		if ( function_exists('status_header') ) {
+			status_header(503);
+		} else {
+			http_response_code(503);
+		}
+		header( 'Retry-After: 30' );
+		printf(
+			'<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="30"><title>%1$s</title></head><body style="font-family: sans-serif; text-align: center; padding: 3em 1em;"><h1>%1$s</h1><p>%2$s</p></body></html>',
+			esc_html( BottleUtils::safe_const('BOTTLE_STR_BUSY', 'This page is busy right now') ),
+			esc_html( BottleUtils::safe_const('BOTTLE_STR_BUSY_RETRY', 'Try again in a moment. It reloads by itself in 30 seconds.') )
+		);
+		// a typed property: isset(), not a plain read, while it may not be set yet (no session tests)
+		if ( isset( $this->session ) ) {
+			$this->session->persist_session();
+		}
 		$this->finish();
 		exit(); // <------ abort
 	}
@@ -647,6 +733,12 @@ class BottlePipeline {
 						$pow_str .= $str;
 						break;
 				}
+			}
+
+			// refused by Page matching cap, after every test passed
+			if ( $this->busy ) {
+				$all_results = [];
+				$action = 'busy';
 			}
 
 			// next, determine the overall reseult by doing this again

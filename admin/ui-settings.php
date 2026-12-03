@@ -60,6 +60,7 @@ class BottleSettingsUI {
         add_action( 'wp_ajax_bottle_enable_recommended',        [$this, 'ajax_enable_recommended'] );
 
         add_action( 'wp_ajax_bottle_stats_filter',              [$this, 'ajax_stats_filter'] );
+        add_action( 'wp_ajax_bottle_reverse_lookup',            [$this, 'ajax_reverse_lookup'] );
 
         // dashboard widget
         add_action( 'wp_dashboard_setup', [$this, 'add_dashboard_widget'] );
@@ -212,8 +213,51 @@ class BottleSettingsUI {
                 ],
             ] );
             wp_localize_script( 'bottle-ajax', 'bottleRecommended', [
-                'confirm' => __('This will enable the recommended settings (Session IP Throttle, Session Rate Throttle, Request Rate per IP, Request Rate per Bot Type, 404s, Exclusions, Exclude Infrastructure IPs, Proof-of-Work, and Throttle Logging) and save them immediately. Values you have not saved yet will not be applied. Continue?', 'bottle'),
+                'confirm' => __('This will enable the recommended settings (Sessions per IP Throttle, Session Rate Throttle, Request Rate per IP, Request Rate per Bot Type, 404s, Exclusions, Exclude Infrastructure IPs, Proof-of-Work, and Throttle Logging) and save them immediately. Values you have not saved yet will not be applied. Continue?', 'bottle'),
                 'failed'  => __('Error: the recommended settings could not be saved.', 'bottle'),
+            ] );
+            wp_localize_script( 'bottle-ajax', 'bottleValueMenu', [
+                'menu'          => __('Actions for this value', 'bottle'),
+                'preview'       => [
+                    'ip'       => __('Show throttles for this IP', 'bottle'),
+                    'path'     => __('Show throttles for this path', 'bottle'),
+                    'ua'       => __('Show throttles for this user agent', 'bottle'),
+                    'action'   => __('Show throttles for this reason', 'bottle'),
+                    'category' => __('Show throttles for this bot type', 'bottle'),
+                ],
+                'bot_requests'  => __('Show all requests from this bot', 'bottle'),
+                'filter_here'   => __('Filter this table by it', 'bottle'),
+                'filter_log'    => __('Filter the Log by it', 'bottle'),
+                'copy'          => __('Copy', 'bottle'),
+                'copied'        => __('Copied', 'bottle'),
+                'lookup'        => [
+                    'item'    => __('Look up host name', 'bottle'),
+                    'busy'    => __('Looking up…', 'bottle'),
+                    /* translators: %s: the host name(s) an IP address's reverse DNS gives, such as crawl-66-249-66-1.googlebot.com */
+                    'found'   => __('Host name: %s', 'bottle'),
+                    'none'    => __('This IP address has no host name.', 'bottle'),
+                    'failed'  => __('No answer from DNS for this IP address.', 'bottle'),
+                ],
+                'ignore_404'    => __('Add to the 404 ignore list', 'bottle'),
+                'exclude_ip'    => __('Add to excluded IP addresses', 'bottle'),
+                'source'        => [
+                    'throttle' => __('Throttles', 'bottle'),
+                    'bots'     => __('All bot requests', 'bottle'),
+                ],
+                'source_title'  => [
+                    'throttle' => __('Only requests Bottle throttled or blocked (the throttle log)', 'bottle'),
+                    'bots'     => __('Every bot request, throttled or not (the bot log)', 'bottle'),
+                ],
+                'exclude'       => [ // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- a strings key, not a query argument
+                    'added'   => __('Added to the excluded IP addresses. Save the settings to apply it; exclusions must be enabled.', 'bottle'),
+                    'already' => __('This IP address is already excluded.', 'bottle'),
+                    'missing' => __('The excluded IP addresses are not on the Settings tab.', 'bottle'),
+                ],
+            ] );
+            wp_localize_script( 'bottle-ajax', 'bottleIgnore404', [
+                'added'   => __('Added to the 404 ignore list. Save the settings to apply it.', 'bottle'),
+                'already' => __('This path is already in the 404 ignore list.', 'bottle'),
+                'missing' => __('The 404 ignore list is not on the Settings tab.', 'bottle'),
             ] );
         }
     }
@@ -274,6 +318,10 @@ class BottleSettingsUI {
             );
 
             foreach ($group_settings['settings'] as $setting => $setting_data) {
+                // saved by another setting's field (a defaultslist), not shown on its own
+                if ( $setting_data['type'] === 'internal' ) {
+                    continue;
+                }
                 add_settings_field(
                     $setting,                                       // ID
                     $setting_data['name'],                          // Title 
@@ -283,6 +331,8 @@ class BottleSettingsUI {
                     [
                         'id' => $setting,
                         'default' => $setting_data['default'],
+                        'help' => $setting_data['help'] ?? '',
+                        'defaults' => $setting_data['defaults'] ?? '',
                     ]
                 );
             }
@@ -320,9 +370,17 @@ class BottleSettingsUI {
             <dialog id="bottle-filter-dialog" class="bottle-dialog" aria-labelledby="bottle-filter-dialog-title">
                 <div class="bottle-dialog__inner">
                     <header class="bottle-dialog__header">
+                        <?php // back to the previous preview, after previewing a value from inside the popup ?>
+                        <button type="button" class="bottle-dialog__back" id="bottle-filter-dialog-back" hidden aria-label="<?php esc_attr_e('Back', 'bottle') ?>" title="<?php esc_attr_e('Back', 'bottle') ?>">
+                            <span class="dashicons dashicons-arrow-left-alt2" aria-hidden="true"></span>
+                        </button>
                         <div class="bottle-dialog__titles">
+                            <?php // what the popup lists: throttles, or all bot requests (set by bottle_filter_stats) ?>
+                            <span class="bottle-source" id="bottle-filter-dialog-source"></span>
                             <h2 class="bottle-dialog__title" id="bottle-filter-dialog-title"></h2>
                             <p class="bottle-dialog__meta" id="bottle-filter-dialog-meta" aria-live="polite"></p>
+                            <?php // time range buttons, filled in by bottle_filter_stats() ?>
+                            <div class="bottle-dialog__ranges" id="bottle-filter-dialog-ranges" role="group" aria-label="<?php esc_attr_e('Time range', 'bottle') ?>"></div>
                         </div>
                         <button type="button" class="bottle-dialog__close" data-bottle-dialog-close aria-label="<?php esc_attr_e('Close', 'bottle') ?>">
                             <span aria-hidden="true">&times;</span>
@@ -331,10 +389,14 @@ class BottleSettingsUI {
                     <div class="bottle-dialog__body">
                         <div class="bottle-dialog__state" id="bottle-filter-dialog-loading">
                             <span class="bottle-spinner large" aria-hidden="true"></span>
-                            <span><?php esc_html_e('Searching the newest 1,000 log entries…', 'bottle') ?></span>
+                            <span><?php esc_html_e('Searching the log…', 'bottle') ?></span>
                         </div>
-                        <p class="bottle-dialog__state" id="bottle-filter-dialog-empty" hidden><?php esc_html_e('No matches in the newest 1,000 log entries. Older entries are no longer searched.', 'bottle') ?></p>
+                        <p class="bottle-dialog__state" id="bottle-filter-dialog-empty" hidden><?php esc_html_e('No matches in this time range. Try a wider one.', 'bottle') ?></p>
                         <div id="bottle-filter-dialog-data"></div>
+                        <?php // shown when the search stopped before the start of the range ?>
+                        <p class="bottle-dialog__more" id="bottle-filter-dialog-more" hidden>
+                            <button type="button" class="button"><?php esc_html_e('Search further back', 'bottle') ?></button>
+                        </p>
                     </div>
                 </div>
             </dialog>
@@ -349,10 +411,24 @@ class BottleSettingsUI {
                     'bot'       => __('Bot', 'bottle'),
                     'bot_type'  => __('Bot type', 'bottle'),
                     'category'  => __('Bot type', 'bottle'),
+                    'botrow'    => __('Bot', 'bottle'),
+                    'botua'     => __('User Agent', 'bottle'),
+                    'view_log'  => __('View in log', 'bottle'),
+                    'throttled' => __('Throttled', 'bottle'),
+                    /* translators: %s: how many of the bot requests listed were throttled */
+                    'n_throttled' => __('%s throttled', 'bottle'),
                     /* translators: %s: number of matching log entries */
-                    'one'       => __('%s match in the newest 1,000 log entries', 'bottle'),
+                    'one'       => __('%s match', 'bottle'),
                     /* translators: %s: number of matching log entries */
-                    'many'      => __('%s matches in the newest 1,000 log entries', 'bottle'),
+                    'many'      => __('%s matches', 'bottle'),
+                    /* translators: %s: number of matching log entries found so far, newest first */
+                    'newest'    => __('newest %s matches', 'bottle'),
+                    /* translators: %s: the oldest date and time searched so far, e.g. "Nov 12, 3:14 pm" */
+                    'reached'   => __('searched back to %s', 'bottle'),
+                    'range_hour' => __('This hour', 'bottle'),
+                    'range_day'  => __('Today', 'bottle'),
+                    'range_week' => __('Last 7 days', 'bottle'),
+                    'range_all'  => __('All', 'bottle'),
                     'error'     => __('The log entries could not be loaded. Close this and try again.', 'bottle'),
                 ] ) ?>;
             </script>
@@ -375,12 +451,12 @@ class BottleSettingsUI {
                         return $cat != 'PoW_solved';
                     }, ARRAY_FILTER_USE_KEY);
                     foreach ($filtered as $cat => $count) {
-                        // hack to capitalize "IP"
-                        if ($cat == BOTTLE_REASON_SESSION_IPS) {
-                            $cat = 'session_IPs';
+                        // the reason's name, as on the Log tab without its action (every row here is a
+                        // throttle, and 404s can be either). A code without a name is shown capitalized
+                        $new = BottleAdminUtils::reason_name( $cat );
+                        if ( $new === '' ) {
+                            $new = ucwords( str_replace( '_', ' ', (string) $cat ) );
                         }
-                        // hack to capitalize words
-                        $new = ucwords(str_replace('_', ' ', $cat));
                         echo wp_json_encode( esc_html($new) ) . ',';
                     }
                     ?>
@@ -606,6 +682,10 @@ class BottleSettingsUI {
                             ramp: 'blue',
                             label: <?php echo wp_json_encode( __('Bot requests per hour', 'bottle') ) ?>,
                             noun: <?php echo wp_json_encode( __('bot requests', 'bottle') ) ?>,
+                            // each row's key (BottleAdminUtils::bot_row_key): a click on a cell lists
+                            // that row's requests in that hour, from the bot log
+                            keys: <?php echo wp_json_encode( array_map( 'strval', array_keys( $this->bot_uas ) ), JSON_HEX_TAG | JSON_HEX_AMP ) ?>,
+                            popup: true,
                         },
                     ],
                 };
@@ -852,7 +932,9 @@ class BottleSettingsUI {
                     <?php
                         // This prints out all hidden setting fields
                         wp_nonce_field( 'bottle-nonce', 'bottle-nonce' );
-                        settings_errors( $this->page . '_errors' );
+                        // no settings_errors() here: WordPress already shows every settings message
+                        // (wp-admin/options-head.php) at the top of each page under Settings, so
+                        // showing this page's messages again here listed each error twice
                         settings_fields( $this->option_group );
                         do_settings_sections( $this->page );
                         submit_button(); 
@@ -992,6 +1074,7 @@ sub vcl_deliver {
                         'tab'     => 'requests',
                         'eyebrow' => __('Debugging', 'bottle'),
                         'title'   => __('Requests', 'bottle'),
+                        'source'  => 'traffic',
                         'desc'    => __(
                             "This is a live view of all requests to WordPress. Its purpose is to help you to configure Bottle's throttle settings. Once configured, please disable the \"Request Logging Enabled\" setting, as this feature writes each request to a log file. Each of the tests under Exclude, Session, and Request correspond to settings. Each can be enabled or disabled."
                         , 'bottle'),
@@ -1011,12 +1094,12 @@ sub vcl_deliver {
                         'tab'     => 'metrics',
                         'eyebrow' => __('Activity', 'bottle'),
                         'title'   => __('Metrics', 'bottle'),
-                        'desc'    => __('Hourly heatmaps of throttle actions and bot activity from the throttle log.', 'bottle'),
+                        'desc'    => __('Hourly heatmaps of what Bottle throttled (from the throttle log) and of all bot requests, throttled or not (from the bot log).', 'bottle'),
                     ] ); ?>
 
                     <div class="bottle-settings-box">
                         <h2>
-                            <?php esc_html_e('Throttle Metrics', 'bottle') ?>
+                            <?php esc_html_e('Throttle Metrics', 'bottle') ?><?php echo self::source_badge( 'throttle' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed markup, escaped in source_badge() ?>
                             <!--<div id="bottle-metrics-spinner" class="spinner-grow spinner-grow-sm text-secondary ms-auto" style="display: none; margin-bottom: 0.2em;" role="status" aria-hidden="true"></div>-->
                         </h2>
                         <p>
@@ -1030,11 +1113,11 @@ sub vcl_deliver {
 
                     <div class="bottle-settings-box">
                         <h2>
-                            <?php esc_html_e('Bot Metrics', 'bottle') ?>
+                            <?php esc_html_e('Bot Metrics', 'bottle') ?><?php echo self::source_badge( 'bots' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed markup, escaped in source_badge() ?>
                         </h2>
                         <p>
                             <?php esc_html_e(
-                                "This is a heatmap showing bot activity, grouped hourly. Note that malicious bots will likely forge their user agent. Bots for which Bottle has verified the IP address will be indicated as \"Verified\". Those indicated as \"Not Verified\" are bots which may be forging their user agent."
+                                "This is a heatmap showing all bot requests, throttled or not, grouped hourly. Note that malicious bots will likely forge their user agent. Bots for which Bottle has verified the IP address will be indicated as \"Verified\". Those indicated as \"Not Verified\" are bots which may be forging their user agent."
                             , 'bottle') ?>
                         </p>
                         <div class="bottle-heat-legend" id="bottle-bot-heatmap-legend"></div>
@@ -1047,6 +1130,7 @@ sub vcl_deliver {
                         'tab'     => 'log',
                         'eyebrow' => __('Activity', 'bottle'),
                         'title'   => __('Throttle Log', 'bottle'),
+                        'source'  => 'throttle',
                         'desc'    => __(
                             "This is a live view of all throttle-related actions taken by Bottle (last 1000 throttle log entries). It is not a view of all requests. An all requests view can be enabled for configuration/debugging purposes by enabling \"Request Logging Enabled.\" The actions logged here are Throttle or proof-of-work (PoW), if enabled."
                         , 'bottle'),
@@ -1065,7 +1149,8 @@ sub vcl_deliver {
                     <?php $this->output_panel_header( [
                         'tab'     => 'uas',
                         'eyebrow' => __('Activity', 'bottle'),
-                        'title'   => __('UAs', 'bottle'),
+                        'title'   => __('Throttled UAs', 'bottle'),
+                        'source'  => 'throttle',
                         'desc'    => __("This is a live view of all throttled User Agents (last 1000 throttle log entries).", 'bottle'),
                         'live'    => true,
                     ] ); ?>
@@ -1082,7 +1167,8 @@ sub vcl_deliver {
                     <?php $this->output_panel_header( [
                         'tab'     => 'paths',
                         'eyebrow' => __('Activity', 'bottle'),
-                        'title'   => __('Paths', 'bottle'),
+                        'title'   => __('Throttled Paths', 'bottle'),
+                        'source'  => 'throttle',
                         'desc'    => __("This is a live view of all throttled paths (last 1000 throttle log entries).", 'bottle'),
                         'live'    => true,
                     ] ); ?>
@@ -1099,7 +1185,8 @@ sub vcl_deliver {
                     <?php $this->output_panel_header( [
                         'tab'     => 'ips',
                         'eyebrow' => __('Activity', 'bottle'),
-                        'title'   => __('IPs', 'bottle'),
+                        'title'   => __('Throttled IPs', 'bottle'),
+                        'source'  => 'throttle',
                         'desc'    => __("This is a live view of all throttled IPs (last 1000 throttle log entries).", 'bottle'),
                         'live'    => true,
                     ] ); ?>
@@ -1125,8 +1212,30 @@ sub vcl_deliver {
      * $args: tab (spinner id suffix), eyebrow, title, desc (plain text), live (bool),
      *        actions (trusted, pre-escaped html)
      */
+    /**
+     * Which data a panel shows: 'throttle' (only what Bottle throttled or blocked: the throttle
+     * log), 'traffic' (every request: the request tracking log) or 'bots' (every bot request: the
+     * bot log). Throttle data is orange, informational traffic data blue, everywhere it appears.
+     */
+    private static function source_badge( $source ) {
+        $sources = [
+            'throttle' => [ __('Throttles', 'bottle'), __('Only requests Bottle throttled or blocked (the throttle log)', 'bottle') ],
+            'traffic'  => [ __('All requests', 'bottle'), __('Every request, throttled or not (the request tracking log)', 'bottle') ],
+            'bots'     => [ __('All bot requests', 'bottle'), __('Every bot request, throttled or not (the bot log)', 'bottle') ],
+        ];
+        if ( ! isset( $sources[ $source ] ) ) {
+            return '';
+        }
+        return sprintf(
+            '<span class="bottle-source bottle-source--%s" title="%s">%s</span>',
+            esc_attr( $source ),
+            esc_attr( $sources[ $source ][1] ),
+            esc_html( $sources[ $source ][0] )
+        );
+    }
+
     private function output_panel_header( $args ) {
-        $args = wp_parse_args( $args, [ 'tab' => '', 'eyebrow' => '', 'title' => '', 'desc' => '', 'live' => false, 'actions' => '' ] );
+        $args = wp_parse_args( $args, [ 'tab' => '', 'eyebrow' => '', 'title' => '', 'desc' => '', 'live' => false, 'actions' => '', 'source' => '' ] );
         $title_id = 'bottle-' . $args['tab'] . '-title';
         ?>
         <header class="bottle-panel-header" aria-labelledby="<?php echo esc_attr($title_id) ?>">
@@ -1137,7 +1246,7 @@ sub vcl_deliver {
                     <div id="bottle-<?php echo esc_attr($args['tab']) ?>-spinner" class="bottle-spinner" style="display: none;"></div>
                     <?php } ?>
                 </div>
-                <h2 id="<?php echo esc_attr($title_id) ?>" class="bottle-panel-header__title"><?php echo esc_html( $args['title'] ) ?></h2>
+                <h2 id="<?php echo esc_attr($title_id) ?>" class="bottle-panel-header__title"><?php echo esc_html( $args['title'] ) ?><?php echo self::source_badge( $args['source'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed markup, escaped in source_badge() ?></h2>
                 <?php if ( $args['desc'] ) { ?>
                 <p class="bottle-panel-header__desc"><?php echo esc_html( $args['desc'] ) ?></p>
                 <?php } ?>
@@ -1527,7 +1636,7 @@ sub vcl_deliver {
             </p>
             <p>
                 <?php echo esc_html__(
-                    "To enable Turnstile, create a Cloudflare account and create a Turnstile widget. Select \"Add widget manually,\" add the host name of the website it will be installed on, and click \"Create.\" Then, copy and paste the site key and secret key into the Bottle Settings tab under \"Proof-of-Work.\" After configuring Turnstile, please click the \"Test Proof-of-Work\" link below, and then click \"Access Website\" to confirm that the Turnstile widget renders correctly."
+                    "To enable Turnstile, create a Cloudflare account and create a Turnstile widget. Select \"Add widget manually,\" add the host name of the website it will be installed on, and click \"Create.\" Then, copy and paste the site key and secret key into the Bottle Settings tab under \"Proof-of-Work.\" After configuring Turnstile, click the \"Test Proof-of-Work\" link below to confirm that the Turnstile widget appears and passes. Then click \"Continue\": the page shows whether Bottle accepted the answer."
                 , 'bottle') ?>
             </p>
             <p>
@@ -1579,13 +1688,65 @@ sub vcl_deliver {
      */
     public function sanitize( $input ) {
         $s = new BottleSettings();
+        if ( ! is_array( $input ) ) {
+            return $input;
+        }
+        // lists with recommended entries (defaultslist_callback): the form sends the recommended
+        // entries left on as <name>_on. Saved are the ones turned off, and the recommended entries
+        // as of this save, so the page can mark the ones a later release adds as new. Saves that
+        // don't come from the form (Enable Recommended Defaults) pass <name>_off and _seen as saved
+        foreach ( BottleDefaults::lists() as $name => $recommended ) {
+            if ( isset( $input[ $name . '_on' ] ) ) {
+                $on = array_map( function( $entry ) { return trim( sanitize_text_field( wp_unslash( $entry ) ) ); }, (array) $input[ $name . '_on' ] );
+                $input[ $name . '_off' ] = implode( "\n", array_diff( $recommended, $on ) );
+                $input[ $name . '_seen' ] = implode( "\n", $recommended );
+                unset( $input[ $name . '_on' ] );
+            }
+        }
         foreach ( $input as $key => $value ) {
             
             $key = sanitize_text_field(wp_unslash( $key ));
-            $value = sanitize_text_field(wp_unslash( $value ));
-
             $type = $s->get_field_type( $key );
+            // a list's own entries are a list like any other; its 0/1 setting is a toggle
+            if ( $type === 'defaultslist' ) {
+                $type = 'linelist';
+            } else if ( $type === 'internal' ) {
+                $type = str_ends_with( $key, '_defaults' ) ? 'toggle' : 'linelist';
+            }
+            // lists keep their line breaks; everything else is a single line
+            if ( $type === 'linelist' or $type === 'patternlist' ) {
+                $value = sanitize_textarea_field( wp_unslash( $value ) );
+            } else {
+                $value = sanitize_text_field( wp_unslash( $value ) );
+            }
             BottleUtils::debug_log( sprintf('%s (%s) => %s', $key, $type, $value ) );
+
+            // list fields take one entry per line; | separates entries in storage, so it can't be
+            // typed into an entry. A value that comes back exactly as stored (as when "Enable
+            // Recommended Defaults" re-saves every option) is fine. Otherwise the field keeps its
+            // saved value, and the rest of the form is still saved
+            if ( ( $type === 'linelist' or $type === 'patternlist' ) and strpos( $value, '|' ) !== false ) {
+                $saved = get_option( $this->option_name );
+                $saved = ( is_array( $saved ) and isset( $saved[ $key ] ) ) ? (string) $saved[ $key ] : null;
+                if ( $saved !== $value ) {
+                    add_settings_error(
+                        $this->page . '_errors',
+                        'pipe-in-list-' . $key,
+                        sprintf(
+                            /* translators: %s: the name of a settings field */
+                            esc_html__( '%s: the | character isn\'t allowed. Put each entry on its own line. This field was not changed.', 'bottle' ),
+                            esc_html( wp_strip_all_tags( $s->get_field_name( $key ) ) )
+                        ),
+                        'error'
+                    );
+                    if ( $saved === null ) {
+                        unset( $input[ $key ] );
+                    } else {
+                        $input[ $key ] = $saved;
+                    }
+                    continue;
+                }
+            }
 
             switch( $type ) {
                 case 'number':
@@ -1599,8 +1760,73 @@ sub vcl_deliver {
                         );
                     }
                     break;
-                case 'pipestring':
-                    $input[$key] = $value;
+                case 'patternlist':
+                    // overall matching URLs are plain paths (BottleUtils::path_list_match), not
+                    // regular expressions; an entry written as one would silently stop matching
+                    if ( $key === 'overall_matching_urls' and preg_match( '/[\^$\\()\[\]{}+?]/', $value ) ) {
+                        $saved = get_option( $this->option_name );
+                        $saved = ( is_array( $saved ) and isset( $saved[ $key ] ) ) ? (string) $saved[ $key ] : null;
+                        if ( $saved !== $value ) {
+                            add_settings_error(
+                                $this->page . '_errors',
+                                'regex-in-list-' . $key,
+                                sprintf(
+                                    /* translators: %s: the name of a settings field */
+                                    esc_html__( '%s: entries are paths, not regular expressions, so ^ $ \\ ( ) [ ] { } + and ? aren\'t allowed. Use /path to match the start and * to match anything. This field was not changed.', 'bottle' ),
+                                    esc_html( wp_strip_all_tags( $s->get_field_name( $key ) ) )
+                                ),
+                                'error'
+                            );
+                            if ( $saved === null ) {
+                                unset( $input[ $key ] );
+                            } else {
+                                $input[ $key ] = $saved;
+                            }
+                            break;
+                        }
+                    }
+                    // excluded IPs: each entry an IP address or a CIDR range (BottleUtils::ip_list_match)
+                    if ( $key === 'exclude_matching_ips' ) {
+                        $bad = array_values( array_filter(
+                            array_filter( array_map( 'trim', preg_split( '/[\r\n|]+/', $value ) ), 'strlen' ),
+                            function( $entry ) { return ! BottleUtils::is_ip_or_cidr( $entry ); }
+                        ) );
+                        $saved = get_option( $this->option_name );
+                        $saved = ( is_array( $saved ) and isset( $saved[ $key ] ) ) ? (string) $saved[ $key ] : null;
+                        if ( $bad and $saved !== $value ) {
+                            add_settings_error(
+                                $this->page . '_errors',
+                                'not-ip-' . $key,
+                                sprintf(
+                                    /* translators: 1: the name of a settings field, 2: the entries that aren't valid */
+                                    esc_html__( '%1$s: %2$s isn\'t an IP address or a CIDR range (such as 192.168.0.0/24). This field was not changed.', 'bottle' ),
+                                    esc_html( wp_strip_all_tags( $s->get_field_name( $key ) ) ),
+                                    esc_html( implode( ', ', array_slice( $bad, 0, 3 ) ) . ( count( $bad ) > 3 ? ', …' : '' ) )
+                                ),
+                                'error'
+                            );
+                            if ( $saved === null ) {
+                                unset( $input[ $key ] );
+                            } else {
+                                $input[ $key ] = $saved;
+                            }
+                            break;
+                        }
+                    }
+                    // edited one per line, but stored |-separated as before 0.5.1, so older versions
+                    // still read them after a downgrade. Trimmed, without blanks. Not de-duplicated:
+                    // the entries form one regular expression, so an entry can be part of a group
+                    $lines = array_map( 'trim', preg_split( '/[\r\n|]+/', $value ) );
+                    if ( $key === 'exclude_matching_urls' ) {
+                        // matched after ^\/, so /wp-json is saved as wp-json
+                        $lines = array_map( function( $line ) { return ltrim( $line, '/' ); }, $lines );
+                    }
+                    $input[$key] = implode( '|', array_filter( $lines, 'strlen' ) );
+                    break;
+                case 'linelist':
+                    // one entry per line: trimmed, without blanks or repeats
+                    $lines = array_unique( array_filter( array_map( 'trim', preg_split( '/[\r\n|]+/', $value ) ), 'strlen' ) );
+                    $input[$key] = implode( "\n", $lines );
                     break;
                 case 'pathstring':
                     // allow a blank path
@@ -1668,12 +1894,12 @@ sub vcl_deliver {
                 $color = 'darkorange';
         }
         // note: closes the flex box div from before_section.
-        // The count is clickable: the section key is also the action code in the throttle log, so a
-        // click opens the Log tab with its Action filter set to it (bottle_apply_popup_filter in
-        // bottle-ajax.js; from the settings tab, which has no filters, it switches to the log)
+        // The count is a value like the ones in the tables: the section key is also the action code
+        // in the throttle log, so clicking it opens the value menu for that reason (preview its
+        // throttles, or filter the Log by it; see bottle-ajax.js)
         printf(
             '   <div id="%s" class="bottle-flex-header__aside">
-                    <p style="color: %s; display: none;" id="stats-%s" class="bottle-stat-tracker bottle-popup-filter" role="button" tabindex="0" data-filter-key="action" data-filter-value="%s" title="%s"></p>
+                    <p style="color: %s; display: none;" id="stats-%s" class="bottle-stat-tracker bottle-value" role="button" tabindex="0" aria-haspopup="menu" data-type="action" data-value="%s" data-label="%s" title="%s"></p>
                 </div>
             </div>
             <p class="bottle-settings-box__desc">%s</p>',
@@ -1681,7 +1907,8 @@ sub vcl_deliver {
             esc_attr( $color ),
             esc_attr( $args['key'] ),
             esc_attr( $args['key'] ),
-            esc_attr__( 'Show these in the throttle log', 'bottle' ),
+            esc_attr( wp_strip_all_tags( BottleAdminUtils::format_for_reason( $args['key'] ) ) ),
+            esc_attr__( 'Throttles for this setting', 'bottle' ),
             esc_html( $args['description'] )
         );
     }
@@ -1708,12 +1935,16 @@ sub vcl_deliver {
                 esc_html( $args['default'] )
             );
         }
+        if ( ( $args['help'] ?? '' ) !== '' ) {
+            printf( '<p class="description bottle-field__help">%s</p>', esc_html( $args['help'] ) );
+        }
     }
     public function number_callback( $args ) {
         $this->field_callback( $args );
     }
-    public function pipestring_callback( $args ) {
-        $this->field_callback( $args );
+    // regular expressions, shown one per line and stored |-separated; see BottleUtils::pattern_list
+    public function patternlist_callback( $args ) {
+        $this->linelist_callback( $args );
     }
     public function string_callback( $args ) {
         $this->field_callback( $args );
@@ -1721,6 +1952,103 @@ sub vcl_deliver {
     public function pathstring_callback( $args ) {
         $this->field_callback( $args );
     }
+    // a list with one entry per line
+    public function linelist_callback( $args ) {
+        $value = $args['default'];
+        if ( $this->options and isset( $this->options[ $args['id'] ] ) ) {
+            $value = stripslashes( $this->options[ $args['id'] ] );
+        }
+        // one entry per line, including lists saved |-separated before 0.5.1
+        $value = implode( "\n", array_filter( array_map( 'trim', preg_split( '/[\r\n|]+/', (string) $value ) ), 'strlen' ) );
+        printf(
+            '<textarea id="%s" name="%s[%s]" rows="%d" cols="40" class="bottle-linelist" spellcheck="false" autocomplete="off">%s</textarea>',
+            esc_attr( $args['id'] ),
+            esc_attr( $this->option_name ),
+            esc_attr( $args['id'] ),
+            absint( max( 4, min( 12, substr_count( (string) $value, "\n" ) + 2 ) ) ),
+            esc_textarea( (string) $value )
+        );
+        printf(
+            '<p class="bottle-linelist__help">%s</p>',
+            $args['help'] !== '' ? esc_html( $args['help'] ) : esc_html__( '/path matches the start, .ext matches the end, * matches anything, other text matches anywhere.', 'bottle' )
+        );
+    }
+
+    /**
+     * A list with recommended entries (BottleDefaults): a switch to use them, the entries
+     * themselves, each with a checkbox to turn it off for this site (collapsed unless some are new
+     * since the last save), and the site's own entries. sanitize() turns the checked entries,
+     * sent as <name>_on, into the saved <name>_off.
+     */
+    public function defaultslist_callback( $args ) {
+        $name = $args['defaults'];
+        $lists = BottleDefaults::lists();
+        $recommended = $lists[ $name ] ?? [];
+        $option = function( $key, $default ) {
+            return ( $this->options and isset( $this->options[ $key ] ) ) ? $this->options[ $key ] : $default;
+        };
+        $use = (int) $option( $name . '_defaults', 1 ) === 1;
+        $off = BottleDefaults::entries( stripslashes( (string) $option( $name . '_off', '' ) ) );
+        // nothing is new before the first save: the site hasn't seen any of them yet
+        $seen = $option( $name . '_seen', null );
+        $new = $seen === null ? [] : array_diff( $recommended, BottleDefaults::entries( $seen ) );
+        $field = $this->option_name . '[' . $name;
+        $entries_id = $name . '_entries';
+
+        echo '<div class="bottle-defaults"><div class="bottle-defaults__head">';
+        printf(
+            '<input type="hidden" name="%1$s_defaults]" value="0"><label class="bottle-defaults__use"><span class="bottle-switch"><input type="checkbox" name="%1$s_defaults]" class="bottle-toggle" value="1" %2$s><span class="bottle-slider"></span><span class="bottle-card-side"></span></span>%3$s</label>',
+            esc_attr( $field ),
+            checked( $use, true, false ),
+            esc_html__( 'Use Bottle\'s recommended entries', 'bottle' )
+        );
+        $show = sprintf(
+            /* translators: %d: the number of recommended entries */
+            _n( 'Show the %d entry', 'Show the %d entries', count( $recommended ), 'bottle' ),
+            count( $recommended )
+        );
+        $notes = [];
+        if ( $off ) {
+            /* translators: %d: the number of recommended entries turned off for this site */
+            $notes[] = sprintf( _n( '%d turned off', '%d turned off', count( array_intersect( $recommended, $off ) ), 'bottle' ), count( array_intersect( $recommended, $off ) ) );
+        }
+        if ( $new ) {
+            /* translators: %d: the number of recommended entries added since the settings were last saved */
+            $notes[] = sprintf( _n( '%d new', '%d new', count( $new ), 'bottle' ), count( $new ) );
+        }
+        printf(
+            ' <button type="button" class="button-link bottle-defaults__toggle" aria-controls="%1$s" aria-expanded="%2$s" data-show="%3$s" data-hide="%4$s">%5$s</button>%6$s',
+            esc_attr( $entries_id ),
+            $new ? 'true' : 'false',
+            esc_attr( $show ),
+            esc_attr__( 'Hide the entries', 'bottle' ),
+            esc_html( $new ? __( 'Hide the entries', 'bottle' ) : $show ),
+            $notes ? ' <span class="bottle-defaults__notes">(' . esc_html( implode( ', ', $notes ) ) . ')</span>' : ''
+        );
+        echo '</div>';
+        printf( '<div class="bottle-defaults__entries" id="%s"%s>', esc_attr( $entries_id ), $new ? '' : ' hidden' );
+        // so the form sends <name>_on even with every entry turned off
+        printf( '<input type="hidden" name="%s_on][]" value="">', esc_attr( $field ) );
+        foreach ( $recommended as $entry ) {
+            printf(
+                '<label class="bottle-defaults__entry"><input type="checkbox" name="%s_on][]" value="%s" %s><code>%s</code>%s</label>',
+                esc_attr( $field ),
+                esc_attr( $entry ),
+                checked( in_array( $entry, $off, true ), false, false ),
+                esc_html( $entry ),
+                in_array( $entry, $new, true ) ? '<span class="bottle-defaults__new">' . esc_html__( 'new', 'bottle' ) . '</span>' : ''
+            );
+        }
+        echo '</div>';
+        printf(
+            '<label class="bottle-defaults__own" for="%s">%s</label>',
+            esc_attr( $args['id'] ),
+            esc_html__( 'Your entries (one per line)', 'bottle' )
+        );
+        $this->linelist_callback( $args );
+        echo '</div>';
+    }
+
     public function toggle_callback( $args ) {
 
         $value = esc_attr( $args['default'] );
@@ -1786,27 +2114,16 @@ sub vcl_deliver {
     private function get_stats() {
         do_action( 'qm/start', 'get_stats' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Query Monitor's own hook name
 
-        $data = BottleAdminUtils::log_to_array(
-            BottleAdminUtils::read_n_lines_from_files(BottleUtils::get_log_files_path_for_last_n_days(7), 1000)
-        );
+        $entries = array_values( BottleAdminUtils::parse_log_entries(
+            BottleAdminUtils::read_n_lines_from_files(BottleUtils::get_log_files_path_for_last_n_days(7), 1000),
+            BottleAdminUtils::LOG_ENTRY_THROTTLE
+        ) );
 
-        $categories = [];
-        foreach ( $data as $item ) {
-            $cat = $item[2];
-            if ( array_key_exists($cat, $categories ) ) {
-                $categories[$cat] = $categories[$cat] + 1;
-            } else {
-                $categories[$cat] = 1;
-            }
-        }
+        $categories = array_count_values( array_column( $entries, 'reason' ) );
         arsort($categories);
 
-        $new = [];
-        for ( $i = 0; $i < sizeof($data); $i++ ) {
-            if (is_array($data[$i]) and sizeof($data[$i]) == 7) {
-                array_push( $new, $data[$i] );
-            }
-        }
+        // the time span and rate: entries in the current layouts (the oldest has no user agent)
+        $new = array_values( array_filter( $entries, function( $e ) { return ! $e['legacy']; } ) );
         
         $stats = [
             'categories' => [],
@@ -1825,8 +2142,8 @@ sub vcl_deliver {
         $last = $new[sizeof($new)-1];
 
         $total = sizeof($new);
-        $start = $first[0];
-        $end = $last[0];
+        $start = $first['time'];
+        $end = $last['time'];
 
         $start_dt = new DateTime($start);
         $start_dt->setTimezone( wp_timezone() );
@@ -1892,82 +2209,273 @@ sub vcl_deliver {
     }
 
     // ajax function to filter log file data for the modals
-    private function get_filtered_stats( $type, $filter ) {
-
-        $filter_index = false;
-        switch ($type) {
-            case 'ua':
-                $filter_index = 4;
-                break;
-            case 'ip':
-                $filter_index = 1;
-                break;
-            case 'path':
-                $filter_index = 3;
-                break;
-            case 'action':
-                $filter_index = 2;
-                break;
-            case 'category':
-                // bot type: matched on the user agent field below, through BottleBot::bot_category
-                $filter_index = 4;
-                if ( ! in_array( $filter, BottleBot::bot_category_keys(), true ) ) {
-                    $filter_index = false;
-                }
-                break;
-        }
-
-        // Search the newest 1000 log entries, reaching back through up to 7 days of files only when
-        // needed: the same entries the log tables load. The cost stays fixed however large the logs
-        // grow during a traffic surge. The trade-off: a row that has since dropped out of those 1000
-        // (e.g. on a table page loaded a while ago) has no matches, and the popup says so.
-        $filtered = [];
-        if ( $filter_index and $filter !== '' ) {
-            $lines = BottleAdminUtils::read_n_lines_from_files( BottleUtils::get_log_files_path_for_last_n_days(7), 1000 );
-            foreach ( (array) $lines as $line ) {
-                $value = explode( '|', rtrim( (string) $line, "\r\n" ) );
-                if ( $type === 'category' ) {
-                    // logged as a bot, and of this type (bot_category remembers each user agent)
-                    if ( ( $value[5] ?? '' ) === 'bot' and BottleBot::bot_category( (string) ( $value[4] ?? '' ) ) === $filter ) {
-                        $filtered[] = $value;
-                    }
-                } elseif ( ( $value[ $filter_index ] ?? null ) === $filter ) {
-                    $filtered[] = $value;
-                }
+    /**
+     * The popup's time range in the log timezone, from its range button and the table's day and
+     * hour filters (site timezone). 'hour' is exactly that hour, 9:00:00 up to (not including)
+     * 10:00:00, the same as the heatmap cells and the table's hour filter. Returns [ from, to,
+     * label ]; from and to are 'Y-m-d H:i:s' or null.
+     */
+    private function filter_popup_range( $range, $date, $hour ) : array {
+        $site = wp_timezone();
+        $log = new DateTimeZone( date_default_timezone_get() ); // the timezone log lines are written in
+        $now = new DateTime( 'now', $site );
+        if ( ! preg_match( '/^(\d{4})-(\d\d)-(\d\d)$/', $date, $m ) or ! checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ) {
+            // no day chosen in the table: this hour and today
+            $date = $now->format( 'Y-m-d' );
+            if ( $hour === '' ) {
+                $hour = $now->format( 'G' );
             }
         }
-        $items = $filtered;
-        // the raw reason codes (session_ips, bot_rate...) before they're replaced by display text
-        // below; clicking a reason in the popup sets the table's Action filter to this code
-        $codes = array_map( function( $value ) { return (string) ( $value[2] ?? '' ); }, $items );
+        $hour = ( preg_match( '/^\d{1,2}$/', $hour ) and (int) $hour < 24 ) ? (int) $hour : (int) $now->format( 'G' );
+        $to_log = function( DateTime $d ) use ( $log ) {
+            return ( clone $d )->setTimezone( $log )->format( 'Y-m-d H:i:s' );
+        };
+        $time_format = get_option( 'time_format' );
+
+        switch ( $range ) {
+            case 'hour':
+                $start = new DateTime( $date . ' ' . sprintf( '%02d', $hour ) . ':00:00', $site );
+                $end = ( clone $start )->modify( '+60 minutes' );
+                /* translators: 1: day, 2: start time, 3: end time, e.g. "Wed, Nov 18, 9:00 am – 10:00 am" */
+                $label = sprintf( __( '%1$s, %2$s – %3$s', 'bottle' ), wp_date( 'D, M j', $start->getTimestamp() ), wp_date( $time_format, $start->getTimestamp() ), wp_date( $time_format, $end->getTimestamp() ) );
+                return [ $to_log( $start ), $to_log( $end ), $label ];
+            case 'day':
+                $start = new DateTime( $date . ' 00:00:00', $site );
+                $end = ( clone $start )->modify( '+1 day' );
+                return [ $to_log( $start ), $to_log( $end ), wp_date( 'D, M j', $start->getTimestamp() ) ];
+            case 'all':
+                return [ null, null, __( 'all saved logs', 'bottle' ) ];
+            default: // 'week'
+                $start = ( clone $now )->modify( '-7 days' );
+                /* translators: %s: date and time, e.g. "Nov 11, 10:05 am" */
+                return [ $to_log( $start ), null, sprintf( __( 'since %s', 'bottle' ), wp_date( 'M j, ' . $time_format, $start->getTimestamp() ) ) ];
+        }
+    }
+
+    /**
+     * The popup for a row of the bot metrics heatmap: that row's entries in the bot log, which
+     * records every bot request (the throttle log has only the ones Bottle throttled). $row is
+     * the row's key, as BottleAdminUtils::bot_row_key() makes it, so the popup lists exactly the
+     * requests the heatmap counted in that row. Bot log lines are time|ip|ua[::verified]|path;
+     * they're returned in the throttle log's field order, with no reason, for the popup's table.
+     * $by_ua: $row is a user agent instead (the value menu's "all requests from this bot"), and
+     * every bot log entry with exactly that user agent is listed, verified or not.
+     */
+    private function get_bot_row_stats( $row, $from, $to, $range, $range_label, $cursor, bool $by_ua = false ) {
+        $search = [ 'lines' => [], 'complete' => true, 'cursor' => '', 'reached' => '' ];
+        if ( $row !== '' ) {
+            $match = function( $line ) use ( $row, $by_ua ) {
+                $e = BottleAdminUtils::parse_log_entry( $line, BottleAdminUtils::LOG_ENTRY_BOT );
+                if ( ! $e ) {
+                    return false;
+                }
+                if ( $by_ua ) {
+                    return $e['ua'] === $row;
+                }
+                // heatmap rows are keyed on the user agent with its verification flag
+                return BottleAdminUtils::bot_row_key( $e['ua'] . ( $e['verified'] !== '' ? '::' . $e['verified'] : '' ) ) === $row;
+            };
+            $search = BottleAdminUtils::search_log( $match, $from, $to, 500, 1.5, $cursor, 'bot' );
+        }
+
+        $entries = BottleAdminUtils::parse_log_entries( $search['lines'], BottleAdminUtils::LOG_ENTRY_BOT );
+        $throttled = $this->bot_lines_throttled( $entries );
+
+        $items = [];
+        $codes = [];
+        $ua = '';
+        foreach ( $entries as $n => $e ) {
+            $ua = $e['ua'];
+            // the reason is the throttle log's, for a request Bottle throttled, and '' for one it
+            // let through
+            $code = $throttled[ $n ] ?? '';
+            $codes[] = $code;
+            $items[] = BottleAdminUtils::popup_row( $e, $code !== '' ? BottleAdminUtils::format_for_reason( $code, true ) : '' );
+        }
+
+        // the bot type pill for the title, from a user agent in the row (or the row key itself)
+        if ( $ua === '' ) {
+            $ua = preg_replace( '/::(verified|unverified)$/', '', $row );
+        }
+        $category = BottleBot::bot_category( $ua );
+
+        $reached = '';
+        if ( ! $search['complete'] and $search['reached'] !== '' ) {
+            $ts = strtotime( $search['reached'] . ' ' . date_default_timezone_get() );
+            $reached = wp_date( 'M j, ' . get_option( 'time_format' ), $ts );
+        }
+
+        $none = array_fill( 0, sizeof( $items ), '' );
+        return [
+            'items'     => $items,
+            'codes'     => $codes,
+            'throttled' => sizeof( array_filter( $codes, 'strlen' ) ),
+            'bots'      => $none,
+            'bot_types' => $none,
+            // by user agent, the bot's tag and name follow the user agent in the title (as for a
+            // ua popup); for a heatmap row, its tag goes before the row's name
+            'title_bot' => $by_ua ? BottleAdminUtils::bot_cell( $row, '', true, false ) : ( $category !== '' ? BottleAdminUtils::category_tag( $category, false ) : '' ),
+            'range'     => $range,
+            'span'      => $range_label,
+            'complete'  => $search['complete'],
+            'cursor'    => $search['cursor'],
+            'reached'   => $reached,
+        ];
+    }
+
+    /**
+     * Which of these bot log lines were requests Bottle throttled, and why: for each line's index,
+     * the reason code from the throttle log (bot_rate, session_ips...), or nothing.
+     *
+     * The bot log has every bot request and the throttle log only the throttled ones, with no id
+     * shared between them. But a throttled request writes both, one after the other: its throttle
+     * line as it's stopped, then its bot line as the request finishes (BottlePipeline::finish),
+     * so the two carry the same ip and user agent and times at most a second or two apart. Each
+     * bot line is paired with an unused throttle line from the same ip and user agent written up
+     * to 2 seconds before it, preferring one for the same path; one throttle line is never
+     * paired twice. A bot making several requests in the same second, only some of them
+     * throttled, could rarely be paired with the wrong one of them.
+     *
+     * @param array[] $entries parsed bot log entries (parse_log_entry()), newest first
+     */
+    private function bot_lines_throttled( array $entries ) : array {
+        if ( ! $entries ) {
+            return [];
+        }
+        // the bot entries by ip and user agent, and the time span the throttle lines can be in
+        $want = [];
+        $first = $last = null;
+        foreach ( $entries as $e ) {
+            $want[ $e['ip'] . '|' . $e['ua'] ] = true;
+            $time = $e['time'];
+            $first = ( $first === null or $time < $first ) ? $time : $first;
+            $last = ( $last === null or $time > $last ) ? $time : $last;
+        }
+        $from = gmdate( 'Y-m-d H:i:s', strtotime( $first . ' UTC' ) - 2 );
+        $to = gmdate( 'Y-m-d H:i:s', strtotime( $last . ' UTC' ) + 1 );
+
+        $match = function( $line ) use ( $want ) {
+            $e = BottleAdminUtils::parse_log_entry( $line, BottleAdminUtils::LOG_ENTRY_THROTTLE );
+            return $e and isset( $want[ $e['ip'] . '|' . $e['ua'] ] );
+        };
+        $search = BottleAdminUtils::search_log( $match, $from, $to, 20000, 1.0 );
+        $pool = [];   // ip|ua => [ [ timestamp, path, reason, used ], ... ]
+        foreach ( BottleAdminUtils::parse_log_entries( $search['lines'], BottleAdminUtils::LOG_ENTRY_THROTTLE ) as $t ) {
+            $pool[ $t['ip'] . '|' . $t['ua'] ][] = [ strtotime( $t['time'] . ' UTC' ), $t['path'], $t['reason'], false ];
+        }
+
+        $out = [];
+        // oldest first, so an earlier throttle line goes to the earlier bot line
+        foreach ( array_reverse( $entries, true ) as $n => $e ) {
+            $key = $e['ip'] . '|' . $e['ua'];
+            if ( empty( $pool[ $key ] ) ) {
+                continue;
+            }
+            $ts = strtotime( $e['time'] . ' UTC' );
+            $path = $e['path'];
+            $pick = null;
+            foreach ( $pool[ $key ] as $i => [ $t, $p, $reason, $used ] ) {
+                if ( $used or $t > $ts or $t < $ts - 2 ) {
+                    continue;
+                }
+                if ( $pick === null or ( $p === $path and $pool[ $key ][ $pick ][1] !== $path ) ) {
+                    $pick = $i;
+                }
+            }
+            if ( $pick !== null ) {
+                $pool[ $key ][ $pick ][3] = true;
+                $out[ $n ] = $pool[ $key ][ $pick ][2];
+            }
+        }
+        return $out;
+    }
+
+    private function get_filtered_stats( $type, $filter, $args = [] ) {
+        $range = in_array( $args['range'] ?? '', [ 'hour', 'day', 'week', 'all' ], true ) ? $args['range'] : 'week';
+        [ $from, $to, $range_label ] = $this->filter_popup_range( $range, (string) ( $args['date'] ?? '' ), (string) ( $args['hour'] ?? '' ) );
+
+        if ( $type === 'botrow' or $type === 'botua' ) {
+            return $this->get_bot_row_stats( $filter, $from, $to, $range, $range_label, (string) ( $args['cursor'] ?? '' ), $type === 'botua' );
+        }
+
+        // the entry field each popup type matches. A bot type (category) is matched on the user
+        // agent below, through BottleBot::bot_category
+        $fields = [ 'ua' => 'ua', 'ip' => 'ip', 'path' => 'path', 'action' => 'reason', 'category' => 'ua' ];
+        $field = $fields[ $type ] ?? false;
+        if ( $type === 'category' and ! in_array( $filter, BottleBot::bot_category_keys(), true ) ) {
+            $field = false;
+        }
+
+        // Search the chosen time range newest first. The search is bounded, so a traffic surge
+        // can't make it slow: it stops at 500 matches or after about 1.5 seconds, and the popup
+        // offers to carry on from where it stopped (see BottleAdminUtils::search_log).
+        $entries = [];
+        $search = [ 'lines' => [], 'complete' => true, 'cursor' => '', 'reached' => '' ];
+        if ( $field and $filter !== '' ) {
+            $match = function( $line ) use ( $type, $filter, $field ) {
+                // quick tests before parsing: most lines don't contain the value at all
+                if ( strpos( $line, $type === 'category' ? '|bot' : $filter ) === false ) {
+                    return false;
+                }
+                $e = BottleAdminUtils::parse_log_entry( $line, BottleAdminUtils::LOG_ENTRY_THROTTLE );
+                if ( ! $e ) {
+                    return false;
+                }
+                if ( $type === 'category' ) {
+                    // logged as a bot, and of this type (bot_category remembers each user agent)
+                    return $e['is_bot'] and BottleBot::bot_category( $e['ua'] ) === $filter;
+                }
+                return $e[ $field ] === $filter;
+            };
+            $search = BottleAdminUtils::search_log( $match, $from, $to, 500, 1.5, (string) ( $args['cursor'] ?? '' ) );
+            $entries = array_values( BottleAdminUtils::parse_log_entries( $search['lines'], BottleAdminUtils::LOG_ENTRY_THROTTLE ) );
+        }
+        // the rows, with a friendly name for each reason
+        $items = array_map( function( $e ) {
+            return BottleAdminUtils::popup_row( $e, BottleAdminUtils::format_for_reason( $e['reason'], $e['is_bot'] ) );
+        }, $entries );
+        // the raw reason codes (session_ips, bot_rate...); clicking a reason in the popup sets the
+        // table's Action filter to this code
+        $codes = array_column( $entries, 'reason' );
         // the Bot column: server-built markup (category tag, name, verification), '' for non-bots.
         // bot_types: the tag alone, for the pill column beside it. On desktop the pill shows only in
         // that column, so the names line up; phone cards have no columns and show it with the name
-        $bots = array_map( function( $value ) {
-            return ( ( $value[5] ?? '' ) === 'bot' ) ? BottleAdminUtils::bot_cell( (string) ( $value[4] ?? '' ), BottleAdminUtils::verified_state( $value[6] ?? '' ) ) : '';
-        }, $items );
-        $bot_types = array_map( function( $value ) {
-            return ( ( $value[5] ?? '' ) === 'bot' ) ? BottleAdminUtils::bot_tag( (string) ( $value[4] ?? '' ) ) : '';
-        }, $items );
+        $bots = array_map( function( $e ) {
+            return $e['is_bot'] ? BottleAdminUtils::bot_cell( $e['ua'], $e['verified'] ) : '';
+        }, $entries );
+        $bot_types = array_map( function( $e ) {
+            return $e['is_bot'] ? BottleAdminUtils::bot_tag( $e['ua'] ) : '';
+        }, $entries );
         // filtering by user agent: every row is the same bot, so it goes in the title instead
         // (tag + name, without verification, which can differ per IP)
         $title_bot = '';
-        if ( $type === 'ua' and $filter !== '' and ( $items ? ( $items[0][5] ?? '' ) === 'bot' : BottleBot::bot_category( $filter ) !== '' ) ) {
+        if ( $type === 'ua' and $filter !== '' and ( $entries ? $entries[0]['is_bot'] : BottleBot::bot_category( $filter ) !== '' ) ) {
             $title_bot = BottleAdminUtils::bot_cell( $filter );
         } elseif ( $type === 'category' ) {
             // filtering by bot type: its pill goes before the type's name in the title
             $title_bot = BottleAdminUtils::category_tag( $filter );
         }
 
-        for ( $i = 0; $i < sizeof($items); $i++ ) {
-            $date = new DateTime($items[$i][0]);
-            $date->setTimezone( wp_timezone() );
-            $items[$i][0] = $date->format('Y-m-d H:i:s');
-            $items[$i][2] = BottleAdminUtils::format_for_reason($items[$i][2]); // friendly name for reason
+        // when the search stopped early: the oldest time it reached, in the site's timezone
+        $reached = '';
+        if ( ! $search['complete'] and $search['reached'] !== '' ) {
+            $ts = strtotime( $search['reached'] . ' ' . date_default_timezone_get() );
+            $reached = wp_date( 'M j, ' . get_option( 'time_format' ), $ts );
         }
-        
-        // newest first; codes[i], bots[i] and bot_types[i] belong to items[i]
-        return [ 'items' => array_reverse( $items ), 'codes' => array_reverse( $codes ), 'bots' => array_reverse( $bots ), 'bot_types' => array_reverse( $bot_types ), 'title_bot' => $title_bot ];
+
+        // already newest first; codes[i], bots[i] and bot_types[i] belong to items[i]
+        return [
+            'items'     => $items,
+            'codes'     => $codes,
+            'bots'      => $bots,
+            'bot_types' => $bot_types,
+            'title_bot' => $title_bot,
+            'range'     => $range,
+            'span'      => $range_label,
+            'complete'  => $search['complete'],
+            'cursor'    => $search['cursor'],
+            'reached'   => $reached,
+        ];
     }
 
     private function verify_ajax_refresh() {
@@ -2109,6 +2617,15 @@ sub vcl_deliver {
         exit();
     }
 
+    // the value menu's "Look up host name": the reverse DNS (PTR) host names of one IP address
+    public function ajax_reverse_lookup() {
+        if ( $this->verify_ajax_refresh() ) {
+            $ip = ( isset( $_REQUEST['ip'] ) and is_string( $_REQUEST['ip'] ) ) ? trim( sanitize_text_field( wp_unslash( $_REQUEST['ip'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked in verify_ajax_refresh()
+            echo wp_json_encode( BottleAdminUtils::reverse_lookup( $ip ) );
+        }
+        exit();
+    }
+
     public function ajax_stats_filter() {
         if ( $this->verify_ajax_refresh() ) {
             
@@ -2122,7 +2639,14 @@ sub vcl_deliver {
                 $filter = mb_substr( preg_replace( '/[\x00-\x1F\x7F]/', '', $filter ), 0, 2048, 'UTF-8' );
             }
 
-            echo json_encode( $this->get_filtered_stats( $type, $filter ) );
+            // the time range to search, and where the table's own day and hour filters point
+            // (the popup starts on the table's range). Each is checked in get_filtered_stats()
+            $args = [];
+            foreach ( [ 'range', 'date', 'hour', 'cursor' ] as $key ) {
+                $args[ $key ] = ( isset( $_REQUEST[ $key ] ) and is_string( $_REQUEST[ $key ] ) ) ? sanitize_text_field( wp_unslash( $_REQUEST[ $key ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked in verify_ajax_refresh()
+            }
+
+            echo json_encode( $this->get_filtered_stats( $type, $filter, $args ) );
         }
         exit();
     }

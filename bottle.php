@@ -4,7 +4,7 @@
  * Plugin Name:       Bottle
  * Plugin URI:        https://www.tecture.com
  * Description:       A simple bot throttling plugin
- * Version:           0.5.0
+ * Version:           0.5.1
  * Author:            benrowland
  * Author URI:        https://www.tecture.com
  * License:           GPLv3 or later
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	die;
 }
 
-define('BOTTLE_VERSION', '0.5.0');
+define('BOTTLE_VERSION', '0.5.1');
 define('BOTTLE_PLUGIN_FILE', __FILE__);
 define('BOTTLE_PLUGIN_ABSPATH', dirname( BOTTLE_PLUGIN_FILE ));
 define('BOTTLE_PLUGIN_BASE', plugin_basename( BOTTLE_PLUGIN_FILE ));
@@ -28,19 +28,30 @@ define('BOTTLE_PLUGIN_BASE', plugin_basename( BOTTLE_PLUGIN_FILE ));
 defined( 'BOTTLE_PREFIX' ) or define( 'BOTTLE_PREFIX', 'bottle' );
 
 require_once plugin_dir_path( __FILE__ ) . 'includes/bottle-utils.php'; // also included via mu-plugin
-require plugin_dir_path( __FILE__ ) . 'admin/class-settings.php';
 require plugin_dir_path( __FILE__ ) . 'admin/bottle-cron.php';
 
-if ( is_admin() or wp_doing_cron() or PHP_SAPI == 'cli' ) {
-	// cron needs admin utils for building sidecars
+// is_admin() is also true for every admin-ajax.php request, logged in or not: other plugins'
+// front-end ajax, bots and the Heartbeat. Bottle's own ajax actions are all bottle_*, so the
+// admin code is only loaded for those
+$bottle_is_admin = is_admin() && (
+	! wp_doing_ajax()
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only picks which files to load; each bottle_ action checks its own nonce
+	|| strpos( sanitize_key( wp_unslash( $_REQUEST['action'] ?? '' ) ), 'bottle_' ) === 0
+);
+
+if ( $bottle_is_admin or wp_doing_cron() or PHP_SAPI == 'cli' ) {
+	// the settings registry, and admin utils (cron builds the log sidecars and IP lists with them).
+	// Front-end requests load the registry only to upgrade or activate (Bottle::load_settings_class)
+	require_once plugin_dir_path( __FILE__ ) . 'admin/class-settings.php';
 	require plugin_dir_path( __FILE__ ) . 'admin/bottle-admin-utils.php';
 	require_once plugin_dir_path( __FILE__ ) . 'includes/bottle-bot.php';
 }
 
-if ( is_admin() ) {	
+if ( $bottle_is_admin ) {
     require plugin_dir_path( __FILE__ ) . 'admin/ui-settings.php';
     new BottleSettingsUI();
 }
+unset( $bottle_is_admin );
 
 class Bottle {
     public function __construct() {
@@ -159,6 +170,12 @@ class Bottle {
 		//$last_plugin_version = get_option('bottle_plugin_version');
 		$settings_file_version = false;
 
+		// the request pipeline (mu-plugin) has normally loaded the settings file already; without
+		// it, load it here, so a settings file that's there isn't taken as lost and rewritten
+		if ( ! defined('BOTTLE_INSTALL') and file_exists( BottleUtils::get_settings_path() . '/bottle_settings.php' ) ) {
+			include_once BottleUtils::get_settings_path() . '/bottle_settings.php';
+		}
+
 		// If we lose the bottle settings, attempt to restore them
 		if ( defined('BOTTLE_INSTALL')) {
 			$has_settings_file = true;
@@ -173,6 +190,9 @@ class Bottle {
 			version_compare( $code_version, $settings_file_version, '>' )
 		) {
 			
+			self::load_settings_class();
+			BottleSettings::remove_retired_options();
+
 			if ( $this->update_settings_file() ) {
 
 				BottleUtils::debug_log('update runner ' . $settings_file_version . ' -> ' . $code_version );
@@ -215,10 +235,16 @@ class Bottle {
 		return $plugin_meta;
 	}
 
+	// the settings registry: front-end requests don't load it, except to upgrade or activate
+	private static function load_settings_class() {
+		require_once plugin_dir_path( __FILE__ ) . 'admin/class-settings.php';
+	}
+
 	/**
 	 * write settings upon activation or upgrade
 	 */
 	private function update_settings_file() {
+		self::load_settings_class();
         $settings = new BottleSettings();
         if($settings->write_settings()) {
 			return true;

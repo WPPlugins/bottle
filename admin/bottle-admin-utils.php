@@ -55,13 +55,28 @@ class BottleAdminUtils {
      *
      * @param string $label_html already-escaped HTML for the link body
      */
-    public static function filter_link( $tab, $type, $value, $label_html, $title = null ) {
+    /**
+     * A value in a data table or the popup (an IP, path, user agent, reason or bot type). Clicking
+     * it opens the value menu (bottle-ajax.js): preview its throttles, filter the table by it, copy
+     * it, and actions that fit the value. $type: ip, path, ua, action or category. $data: extra
+     * data-* attributes for the menu: label (the reason's plain name), bot ('1' for a bot's user
+     * agent, which can also list all its requests from the bot log), reason (the row's reason
+     * code, e.g. 404s, which offers the 404 ignore list for its path). $tab is no longer used:
+     * the menu acts on the tab that is open.
+     */
+    public static function filter_link( $tab, $type, $value, $label_html, $title = null, array $data = [] ) {
+        $attrs = '';
+        foreach ( $data as $key => $val ) {
+            if ( $val !== '' and $val !== null and preg_match( '/^[a-z-]+$/', $key ) ) {
+                $attrs .= sprintf( ' data-%s="%s"', $key, esc_attr( $val ) );
+            }
+        }
         return sprintf(
-            // role/tabindex: reachable and usable from the keyboard like a button (see bottle-ajax.js)
-            '<span class="bottle-filter-link" role="button" tabindex="0" data-tab="%s" data-type="%s" data-filter="%s"%s>%s</span>',
-            esc_attr( $tab ),
+            // role/tabindex: reachable and usable from the keyboard like a button
+            '<span class="bottle-value" role="button" tabindex="0" aria-haspopup="menu" data-type="%s" data-value="%s"%s%s>%s</span>',
             esc_attr( $type ),
             esc_attr( $value ),
+            $attrs,
             ( $title !== null ) ? ' title="' . esc_attr( $title ) . '"' : '',
             $label_html
         );
@@ -194,10 +209,9 @@ class BottleAdminUtils {
             );
         }
         return sprintf(
-            // clickable (bottle-ajax.js): in a table it opens the popup with the log entries of this
-            // bot type; in the popup it closes it and sets the bot type filter on the open tab's
-            // table (see bottle_apply_popup_filter). data-label is the popup's title
-            '<span class="bottle-bot-tag bottle-bot-tag--%s bottle-bot-tag--%s bottle-popup-filter" role="button" tabindex="0" data-filter-key="category" data-filter-value="%s" data-label="%s" title="%s">%s<span>%s</span></span>',
+            // a value like any other (see filter_link): clicking it opens the value menu, to preview
+            // the throttles of this bot type or filter the table by it. data-label names the type
+            '<span class="bottle-bot-tag bottle-bot-tag--%s bottle-bot-tag--%s bottle-value" role="button" tabindex="0" aria-haspopup="menu" data-type="category" data-value="%s" data-label="%s" title="%s">%s<span>%s</span></span>',
             esc_attr( $key ),
             esc_attr( self::bot_category_concern( $key ) ),
             esc_attr( $key ),
@@ -399,6 +413,40 @@ class BottleAdminUtils {
     }
 
     /**
+     * The bot metrics heatmap row that a bot log entry is counted in, from its user agent field as
+     * the bot log writes it ("<ua>::verified", "<ua>::unverified", or "<ua>" for bots that can't be
+     * verified by IP). Version numbers are collapsed to "*", so one bot is one row across versions.
+     * A number only counts when it stands on its own (not inside a word such as Win64, x86_64, X11,
+     * MJ12bot, urllib3), optionally after v/alpha/beta/rc/dev/pre (7.2-beta3 => *.*-beta*).
+     * 10_15_7 and hex-like blobs (l9scan 33a3a31...) are one number, and any token with five or
+     * more digits in a row is an ID (BHq03412867n14z) and collapses whole. A named bot that can be
+     * verified is collapsed further, to its friendly name and verification ("Pingdom::verified").
+     *
+     * The heatmap and its click-through popup both use this, so the popup lists exactly the
+     * entries the clicked cell counted. Each user agent is worked out once per request: the same
+     * few appear on thousands of lines, and each lookup tries every bot pattern.
+     */
+    public static function bot_row_key( string $interval ) : string {
+        static $keys = [];
+        if ( isset( $keys[ $interval ] ) ) {
+            return $keys[ $interval ];
+        }
+        $friendly = BottleBot::bot_friendly_name( $interval );
+        $key = (string) preg_replace( self::VERSION_REGEX, '*', $interval );
+        if ( $friendly and $friendly !== $key ) {
+            $pos = strpos( $key, '::' );
+            if ( $pos ) {
+                $key = $friendly . substr( $key, $pos );
+            }
+        }
+        // a flood of made-up user agents can't grow this without limit
+        if ( sizeof( $keys ) >= 5000 ) {
+            $keys = [];
+        }
+        return $keys[ $interval ] = $key;
+    }
+
+    /**
      * this method is used by the UI to build the metrics tab and chart using plotly
      * 
      * It returns both categories and intervals with stats.
@@ -412,9 +460,6 @@ class BottleAdminUtils {
         $intervals_array = [];
         $hours = [];
 
-        // bot name for each user agent, worked out once: the same user agent appears in many hours
-        // (on this site ~1,600 lookups for ~70 user agents), and each lookup tries every bot pattern
-        $friendly_names = [];
         // bot type only: the real version numbers behind each row, which the row's key loses (they're
         // collapsed to "*"): key => [ version => requests ]. Worked out once per user agent
         $versions = [];
@@ -459,32 +504,12 @@ class BottleAdminUtils {
                                 // Mozilla/5.0 (compatible; MJ12bot/v1.4.8; http://mj12bot.com/)
                                 // only run the regex for bot log, not regular throttle log type
                                 if ( $type == 'bot' ) {
-
-                                    if ( ! array_key_exists( $newinterval, $friendly_names ) ) {
-                                        $friendly_names[ $newinterval ] = BottleBot::bot_friendly_name( $newinterval );
-                                    }
-                                    $friendly = $friendly_names[ $newinterval ];
                                     if ( ! array_key_exists( $interval, $version_of ) ) {
                                         $version_of[ $interval ] = self::bot_version( $interval );
                                     }
                                     $version = $version_of[ $interval ];
-                                    // Collapse version numbers to * so one bot is one row across versions.
-                                    // A number only counts when it stands on its own (not inside a word such as
-                                    // Win64, x86_64, X11, MJ12bot, urllib3), optionally after v/alpha/beta/rc/dev/pre
-                                    // (7.2-beta3 => *.*-beta*). 10_15_7 and hex-like blobs (l9scan 33a3a31...) are one number.
-                                    // Any token with five or more digits in a row is an ID (BHq03412867n14z) and collapses whole.
-                                    $newinterval = preg_replace( self::VERSION_REGEX, '*', $newinterval );
-                                    if ( $friendly and $friendly !== $newinterval ) {
-                                        // named bot
-                                        $pos = strpos($newinterval, '::');
-                                        if ($pos) {
-                                            $verified = substr($newinterval, $pos);
-                                            // instead of using the full user agent as the search key,
-                                            // we instead collapse known bots so that we reduce the
-                                            // number of rows in the bot metrics heatmap
-                                            $newinterval = $friendly . $verified;
-                                        }
-                                    }
+                                    // one row per bot across versions; see bot_row_key()
+                                    $newinterval = self::bot_row_key( $interval );
                                 }
 
                                 if ( ! array_key_exists($newinterval, $reprocess_intervals)) {
@@ -752,87 +777,207 @@ class BottleAdminUtils {
     }
 
     /**
-     * Throttle log lines for one site-local day, or one hour of it, found through the byte
-     * positions stored in the sidecars rather than by reading whole log files.
+     * Throttle log lines for one site-local day, or one hour of it, that $match accepts, newest
+     * first. It's search_log() over that time range, so the limits count matches, not lines read:
+     * a busy hour's rare entries (one 404 among 20,000 throttles) are found wherever they are, and
+     * without a filter the newest entries are the ones kept.
      *
-     * @param string   $date  'Y-m-d' in the site timezone
-     * @param int|null $hour  0-23 in the site timezone, or null for the whole day
-     * @return string[] raw log lines, oldest first, without their newlines
+     * @param string        $date  'Y-m-d' in the site timezone
+     * @param int|null      $hour  0-23 in the site timezone, or null for the whole day
+     * @param callable|null $match function( string $line ) : bool, or null for every line
+     * @return array search_log()'s result: 'lines' (raw, newest first), 'complete', 'cursor', 'reached'
      */
-    public static function read_log_lines_for_time( $date, $hour = null, $max_lines = 20000 ) {
-        $utc = new DateTimeZone( date_default_timezone_get() ); // the timezone log lines are written in
+    public static function read_log_lines_for_time( $date, $hour = null, $match = null, $max_lines = 20000, $time_budget = 4.0 ) {
+        $log = new DateTimeZone( date_default_timezone_get() ); // the timezone log lines are written in
         try {
             $start = new DateTime( $date . ' ' . sprintf( '%02d', (int) $hour ) . ':00:00', wp_timezone() );
         } catch ( Exception $e ) {
-            return [];
+            return [ 'lines' => [], 'complete' => true, 'cursor' => '', 'reached' => '' ];
         }
-        $end = clone $start;
-        $end->modify( $hour === null ? '+1 day' : '+1 hour' );
-        $start->setTimezone( $utc );
-        $end->setTimezone( $utc );
-        $from = $start->format( 'Y-m-d H:i:s' );
-        $to = $end->format( 'Y-m-d H:i:s' );
-        // lines are appended by many requests at once, so a few land slightly out of order;
-        // keep reading this long past the end of the range before stopping
-        $stop = ( clone $end )->modify( '+120 seconds' )->format( 'Y-m-d H:i:s' );
-        $from_hour = substr( $from, 0, 13 );
+        $end = ( clone $start )->modify( $hour === null ? '+1 day' : '+1 hour' );
+        $from = ( clone $start )->setTimezone( $log )->format( 'Y-m-d H:i:s' );
+        $to = ( clone $end )->setTimezone( $log )->format( 'Y-m-d H:i:s' );
+        return self::search_log( $match ?? '__return_true', $from, $to, $max_lines, $time_budget );
+    }
 
+    /**
+     * Search the throttle log (or the bot log) newest first, for the log entries popup.
+     *
+     * Walks the log files from the newest day back, and each file one hour at a time from its
+     * last hour back, using the hourly byte positions kept in the sidecars. The newest matches
+     * are found first, and the search can stop whenever it has enough without reading older
+     * entries. Each hour is read forward, so its matches are reversed before they're kept.
+     *
+     * It stops at whichever comes first: the start of the time range, $max_matches matches, or
+     * $time_budget seconds (checked between hours, so one very large hour can run over). When it
+     * stops early, 'cursor' says where it got to, and passing it back continues from there.
+     *
+     * @param callable    $match       function( string $line ) : bool, given each raw log line in range
+     * @param string|null $from        oldest time wanted, 'Y-m-d H:i:s' in the log timezone, or null for no limit
+     * @param string|null $to          time to stop before, the same format, or null for no limit
+     * @param string      $cursor      '' to start at the newest entry, or a 'cursor' from an earlier search
+     * @param string      $log         '' for the throttle log, 'bot' for the bot log (time|ip|ua[::verified]|path)
+     * @return array 'lines'    raw log lines, newest first, without their newlines
+     *               'complete' true when the whole range was searched
+     *               'cursor'   where to continue from when not complete ('Ymd:byte'), else ''
+     *               'reached'  the oldest log time searched ('Y-m-d H:i:s'), '' if nothing was read
+     */
+    public static function search_log( callable $match, $from = null, $to = null, $max_matches = 500, $time_budget = 1.5, $cursor = '', $log = '' ) {
+        $started = microtime( true );
         $base = ( defined('BOTTLE_LOGGING_PATH') and BOTTLE_LOGGING_PATH != '' ) ? BOTTLE_LOGGING_PATH : BottleUtils::get_settings_path();
+
+        // log files are named by the day they were written on, in the log timezone. A line is
+        // written at (or a moment after) its own time, so no file older than the day of $from can
+        // hold a line in range, and one written the day after $to can still hold a few.
+        $from_day = $from ? gmdate( 'Ymd', strtotime( $from . ' UTC' ) ) : '00000000';
+        $to_day = $to ? gmdate( 'Ymd', strtotime( $to . ' UTC' ) + DAY_IN_SECONDS ) : '99999999';
+
+        // continuing: skip newer files, and in the cursor's file stop reading at its byte
+        $cursor_day = '99999999';
+        $cursor_byte = PHP_INT_MAX;
+        if ( preg_match( '/^(\d{8}):(\d+)$/', (string) $cursor, $m ) ) {
+            $cursor_day = $m[1];
+            $cursor_byte = (int) $m[2];
+        }
+
+        $days = [];
+        // the daily throttle logs, or with $log = 'bot' the daily bot logs (never the tracking log)
+        $name = ( $log === 'bot' ) ? '/wordpress-bottle-bot-(\d{8})\.log$/' : '/wordpress-bottle-(\d{8})\.log$/';
+        foreach ( (array) glob( $base . '/wordpress-bottle-*.log' ) as $file ) {
+            if ( preg_match( $name, $file, $m ) and $m[1] >= $from_day and $m[1] <= $to_day and $m[1] <= $cursor_day ) {
+                $days[ $m[1] ] = $file;
+            }
+        }
+        krsort( $days );
+
+        // hours are read with an hour's margin each side, as lines appended by many requests at
+        // once land slightly out of order; the times on the lines decide what's in range
+        $from_ts = $from ? strtotime( $from . ' UTC' ) : null;
+        $to_ts = $to ? strtotime( $to . ' UTC' ) : null;
+
         $out = [];
-        // a site-local day or hour can span two log files, as log files are split by log-timezone day
-        $last_day = ( clone $end )->modify( '-1 second' )->format( 'Ymd' );
-        for ( $day = clone $start; $day->format( 'Ymd' ) <= $last_day; $day->modify( '+1 day' ) ) {
-            $file = $base . '/wordpress-bottle-' . $day->format( 'Ymd' ) . '.log';
-            $f = file_exists( $file ) ? @fopen( $file, 'rb' ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- logs are locked, seeked and streamed, which WP_Filesystem cannot do
+        $reached = '';
+        $result_cursor = '';
+        $complete = true;
+        $chunks_read = 0;
+
+        foreach ( $days as $day => $file ) {
+            // php turns a numeric string key like '20261116' into an integer; compare as text
+            $day = (string) $day;
+            $size = (int) @filesize( $file );
+            $limit = ( $day === $cursor_day ) ? min( $cursor_byte, $size ) : $size;
+
+            // this file's hours as [ start byte, end byte, 'Y-m-d H' or null when unknown ]
+            $chunks = [];
+            $obj = self::get_sidecar_from_log_file( $file );
+            $offsets = ( $obj and isset( $obj['offsets'], $obj['byte_offset'] ) and is_array( $obj['offsets'] ) ) ? $obj['offsets'] : [];
+            ksort( $offsets );
+            $covered = $offsets ? (int) $obj['byte_offset'] : 0;
+            // positions past the end of the file mean the sidecar doesn't belong to it any more
+            if ( $covered > $size or ( $offsets and max( $offsets ) > $size ) ) {
+                $offsets = [];
+                $covered = 0;
+            }
+            $keys = array_keys( $offsets );
+            foreach ( $keys as $i => $key ) {
+                $end = isset( $keys[ $i + 1 ] ) ? (int) $offsets[ $keys[ $i + 1 ] ] : $covered;
+                $chunks[] = [ (int) $offsets[ $key ], $end, (string) $key ];
+            }
+            // the part the sidecar hasn't scanned yet: the newest entries, since the last cron run
+            $chunks[] = [ $covered, $size, null ];
+
+            $f = @fopen( $file, 'rb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- logs are locked, seeked and streamed, which WP_Filesystem cannot do
             if ( ! $f ) {
                 continue;
             }
-
-            // where to start: the first line of the first hour wanted. If that hour has no entry,
-            // the next later hour's position (nothing was logged in between), else the end of
-            // what the sidecar has covered so far (the hour is newer than the last cron run).
-            $seek = 0;
-            $obj = self::get_sidecar_from_log_file( $file );
-            if ( $obj and isset( $obj['offsets'], $obj['byte_offset'] ) and is_array( $obj['offsets'] ) ) {
-                $seek = (int) $obj['byte_offset'];
-                ksort( $obj['offsets'] );
-                foreach ( $obj['offsets'] as $key => $offset ) {
-                    if ( $key >= $from_hour ) {
-                        $seek = (int) $offset;
-                        break;
-                    }
-                }
-            }
-            // a position is only good if it is the start of a line; otherwise read from the top
-            if ( $seek > 0 ) {
-                fseek( $f, $seek - 1 );
-                if ( fread( $f, 1 ) !== "\n" ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- logs are locked, seeked and streamed, which WP_Filesystem cannot do
-                    $seek = 0;
-                }
-            }
-            fseek( $f, $seek );
-
-            while ( ( $line = fgets( $f ) ) !== false ) {
-                if ( ! self::is_valid_log_line( $line ) ) {
+            for ( $c = sizeof( $chunks ) - 1; $c >= 0; $c-- ) {
+                [ $start, $end, $key ] = $chunks[ $c ];
+                $end = min( $end, $limit );
+                if ( $start >= $end ) {
                     continue;
                 }
-                $time = substr( $line, 0, 19 );
-                if ( $time >= $stop ) {
-                    break;
-                }
-                if ( $time >= $from and $time < $to ) {
-                    $out[] = rtrim( $line, "\r\n" );
-                    if ( sizeof( $out ) >= $max_lines ) {
-                        break;
+                if ( $key !== null ) {
+                    $hour_ts = strtotime( $key . ':00:00 UTC' );
+                    if ( $to_ts !== null and $hour_ts >= $to_ts + HOUR_IN_SECONDS ) {
+                        continue; // newer than the range
                     }
+                    if ( $from_ts !== null and $hour_ts + 2 * HOUR_IN_SECONDS <= $from_ts ) {
+                        break 2; // older than the range, and so is everything after it
+                    }
+                }
+                // out of time: stop before this hour, and continue from it next time
+                if ( $chunks_read > 0 and microtime( true ) - $started > $time_budget ) {
+                    $complete = false;
+                    $result_cursor = $day . ':' . $end;
+                    break 2;
+                }
+
+                // a position is only good if it is the start of a line; otherwise skip this part
+                if ( $start > 0 ) {
+                    fseek( $f, $start - 1 );
+                    if ( fread( $f, 1 ) !== "\n" ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- logs are locked, seeked and streamed, which WP_Filesystem cannot do
+                        continue;
+                    }
+                }
+                fseek( $f, $start );
+                $pos = $start;
+                $found = [];   // [ byte position of the line, line ], oldest first
+                $oldest = '';
+                while ( $pos < $end and ( $line = fgets( $f ) ) !== false ) {
+                    $line_pos = $pos;
+                    $pos += strlen( $line );
+                    if ( ! self::is_valid_log_line( $line ) ) {
+                        continue;
+                    }
+                    $time = substr( $line, 0, 19 );
+                    if ( ( $from !== null and $time < $from ) or ( $to !== null and $time >= $to ) ) {
+                        continue;
+                    }
+                    if ( $oldest === '' or $time < $oldest ) {
+                        $oldest = $time;
+                    }
+                    $line = rtrim( $line, "\r\n" );
+                    if ( $match( $line ) ) {
+                        $found[] = [ $line_pos, $line ];
+                    }
+                }
+                $chunks_read++;
+                if ( $oldest !== '' and ( $reached === '' or $oldest < $reached ) ) {
+                    $reached = $oldest;
+                }
+
+                $need = $max_matches - sizeof( $out );
+                if ( sizeof( $found ) >= $need ) {
+                    // enough: keep the newest of this hour's matches, and continue from the oldest
+                    // one kept, so the next search starts with the matches left out here
+                    $kept = array_slice( array_reverse( $found ), 0, $need );
+                    foreach ( $kept as [ $line_pos, $line ] ) {
+                        $out[] = $line;
+                    }
+                    $last = end( $kept );
+                    $reached = $last ? substr( $last[1], 0, 19 ) : $reached;
+                    // complete only if nothing older is left anywhere in the range; checking that
+                    // would mean reading on, so say there may be more
+                    $complete = false;
+                    $result_cursor = $day . ':' . ( $last ? $last[0] : $start );
+                    break 2;
+                }
+                foreach ( array_reverse( $found ) as [ $line_pos, $line ] ) {
+                    $out[] = $line;
                 }
             }
             fclose( $f ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- logs are locked, seeked and streamed, which WP_Filesystem cannot do
-            if ( sizeof( $out ) >= $max_lines ) {
-                break;
-            }
         }
-        return $out;
+        if ( isset( $f ) and is_resource( $f ) ) {
+            fclose( $f ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- logs are locked, seeked and streamed, which WP_Filesystem cannot do
+        }
+
+        return [
+            'lines'    => $out,
+            'complete' => $complete,
+            'cursor'   => $complete ? '' : $result_cursor,
+            'reached'  => $reached,
+        ];
     }
 
     /**
@@ -1025,19 +1170,6 @@ class BottleAdminUtils {
 
     }
 
-    public static function log_to_array($data) {
-        $output = [];
-        if ($data and is_array($data)) {
-            foreach ( $data as $line ) {
-                if ($line) {
-                    $items = explode('|', $line);
-                    array_push( $output, $items );
-                }
-            }
-        }
-        return $output;
-    }
-
     /**
      * Identify the log files
      * 
@@ -1089,43 +1221,6 @@ class BottleAdminUtils {
         return [];
     }
 
-    // https://stackoverflow.com/questions/6589693/using-pre-tag-to-display-data-in-columns#6589806
-    public static function format_for_pre($data) {
-        $output = [];
-        if ($data and is_array($data)) {
-            foreach ( $data as $line ) {
-                if ($line) {
-                    $items = explode('|', $line);
-                    $newline = false;
-                    // support various log formats
-                    switch( sizeof($items) ) {
-                        case 5:
-                            $newline = sprintf("%-20s\t%-20s\t%-20s\t%-100s", $items[0], $items[1], $items[2], $items[3]);
-                            break;
-                        case 4:
-                            // ip|reason|path|date
-                            $newline = sprintf("%-20s\t%-20s\t%-20s\t%-100s", $items[0], $items[1], $items[2], $items[3]);
-                            break;
-                        case 3:
-                            // ip|reason|date
-                            $newline = sprintf("%-20s\t%-20s\t%-25s", $items[0], $items[1], $items[2]);
-                            break;
-                        case 2:
-                            // ip|reason
-                            $newline = sprintf("%-20s\t%-20s", $items[0], $items[1]);
-                            break;
-                        default:
-                            $newline = implode("\t",$items);
-                    }
-                    if ($newline) {
-                        array_push( $output, $newline );
-                    }
-                }
-            }
-        }
-        return $output;
-    }
-
     private static function format_action_cell($action) {
         switch (strtolower($action)) {
             case 'pass':
@@ -1149,40 +1244,65 @@ class BottleAdminUtils {
             case 'block':
                 return '<span style="color: red;"><span class="dashicons dashicons-no"></span> ' . esc_html__('Block', 'bottle') . '</span>';
                 break;
+            case 'busy':
+                return '<span style="color: darkorange;"><span class="dashicons dashicons-clock"></span> ' . esc_html__('Busy', 'bottle') . '</span>';
             default:
                 return esc_html($action); // raw log data; must be escaped
         }
     }
 
-    public static function format_for_reason($data) {
+    /**
+     * $is_bot: whether the logged request was from a bot, for reasons whose action depends on it
+     * (null when unknown, as in the reason filter).
+     */
+    public static function format_for_reason($data, $is_bot = null) {
 
         // concern is that the reason is not enough; need to understand if we decided to throttle or block
+        // (filter_link and the popup show it inside a value chip, so it has no links of its own)
 
+        $name = esc_html( self::reason_name( $data ) );
         switch ($data) {
             case BOTTLE_REASON_HTTP_404s:
-                return '<span style="color: red;">' . esc_html__('Block', 'bottle') . ': ' . esc_html__('Request 404s', 'bottle') . '</span>';
-                break;
+                // the log records only the reason, so the action is inferred: the 404 rule blocks bots and
+                // throttles people. Lines from before 0.5.1, when the old 404 URI list decided, may show the wrong action
+                if ( $is_bot === true ) {
+                    return '<span style="color: red;">' . esc_html__('Block', 'bottle') . ': ' . $name . '</span>';
+                } else if ( $is_bot === false ) {
+                    return '<span style="color: darkorange;">' . esc_html__('Throttle', 'bottle') . ': ' . $name . '</span>';
+                }
+                return '<span style="color: darkorange;">' . $name . '</span>';
             case BOTTLE_REASON_HTTP_RATE:
-                return '<span style="color: darkorange;">' . esc_html__('Throttle', 'bottle') . ': ' . esc_html__('IP Request Rate', 'bottle') . '</span>';
-                break;
             case BOTTLE_REASON_HTTP_BOT_RATE:
-                return '<span style="color: darkorange;">' . esc_html__('Throttle', 'bottle') . ': ' . esc_html__('Bot Rate', 'bottle') . '</span>';
-                break;
             case BOTTLE_REASON_SESSION_IPS:
-                return '<span style="color: darkorange;">' . esc_html__('Throttle', 'bottle') . ': ' . esc_html__('Session IPs', 'bottle') . '</span>';
-                break;
             case BOTTLE_REASON_SESSION_RATE:
-                return '<span style="color: darkorange;">' . esc_html__('Throttle', 'bottle') . ': ' . esc_html__('Session Rate', 'bottle') . '</span>';
-                break;
+                return '<span style="color: darkorange;">' . esc_html__('Throttle', 'bottle') . ': ' . $name . '</span>';
             case BOTTLE_REASON_OVERALL:
-                return '<span style="color: red;">' . esc_html__('Throttle', 'bottle') . ': ' . esc_html__('Session Overall', 'bottle') . '</span>';
-                break;
+                return '<span style="color: red;">' . esc_html__('Throttle', 'bottle') . ': ' . $name . '</span>';
+            case BOTTLE_REASON_BUSY:
+                return '<span style="color: darkorange;">' . esc_html__('Busy', 'bottle') . ': ' . $name . '</span>';
             case BOTTLE_REASON_POW_SOLVED:
                 return '<span style="color: blue;">' . esc_html__('PoW', 'bottle') . ': ' . esc_html__('Solved', 'bottle') . '</span>';
-                break;
             default:
                 return esc_html($data); // raw log data; must be escaped
         }
+    }
+
+    /**
+     * The name of a throttle reason (a throttle log reason code), without the action: the Log
+     * tab's labels (format_for_reason) and the Throttle Metrics heatmap's rows. Not escaped.
+     * '' for a code that isn't a throttle reason.
+     */
+    public static function reason_name( $code ) : string {
+        switch ( (string) $code ) {
+            case BOTTLE_REASON_HTTP_404s:       return __( 'Request 404s', 'bottle' );
+            case BOTTLE_REASON_HTTP_RATE:       return __( 'IP Request Rate', 'bottle' );
+            case BOTTLE_REASON_HTTP_BOT_RATE:   return __( 'Bot Rate', 'bottle' );
+            case BOTTLE_REASON_SESSION_IPS:     return __( 'Sessions per IP', 'bottle' );
+            case BOTTLE_REASON_SESSION_RATE:    return __( 'Session Rate', 'bottle' );
+            case BOTTLE_REASON_OVERALL:         return __( 'Page Matching', 'bottle' );
+            case BOTTLE_REASON_BUSY:            return __( 'Page Matching Cap', 'bottle' );
+        }
+        return '';
     }
 
     private static function format_test_name($test_name) {
@@ -1208,8 +1328,13 @@ class BottleAdminUtils {
             case 'Rate Per IP':
                 return esc_html__('Rate Per IP', 'bottle');
                 break;
-            case 'Static 404':
-                return esc_html__('Static 404', 'bottle');
+            case '404':
+            case 'Static 404': // its name in logs from before 0.5.1
+                return esc_html__('404', 'bottle');
+                break;
+            case '404 Early':
+            case 'Static 404 Early':
+                return esc_html__('404 Early', 'bottle');
                 break;
             default:
                 return esc_html($test_name); // raw log data; must be escaped
@@ -1276,188 +1401,334 @@ class BottleAdminUtils {
         }
 
         // one line per check. They used to be held on one line (nowrap), which overflowed into the
-        // next column when the table is narrow; now a long one wraps under itself (see
-        // .bottle-check-line). Below 1500px each line is cut off with an ellipsis instead
+        // next column when the table is narrow; now a long one wraps flush left (see .bottle-check-lines)
         return '<div class="bottle-check-lines">' . $newstr . '</div>';
     }
 
-    // https://web-performance.ch/web/php-gethostbyaddrip-too-slow/
-    // php's gethostbyaddr() can be too slow, so we do a reverse DNS lookup using dns_get_record() instead
-    // added some object caching support as well
-    public static function get_host_reverse_loopup_and_cache($ip, $retries = 3) {
-        $hostnames = []; // Initialize the variable at the start of the function
+    // how long a reverse DNS answer is kept (see reverse_lookup())
+    const REVERSE_DNS_CACHE_SECONDS = 5 * MINUTE_IN_SECONDS;
+    const REVERSE_DNS_FAILED_CACHE_SECONDS = MINUTE_IN_SECONDS;   // a lookup that failed
 
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-            // IPv4 Reverse Lookup
-            $reverseIp = implode('.', array_reverse(explode('.', $ip))) . '.in-addr.arpa';
-        } elseif (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-            // IPv6 Reverse Lookup
-            $uncompressed = implode('', unpack('H*hex', inet_pton($ip)));
-            $reverseIp = '';
-            $strlen = strlen($uncompressed); // perf opt
-            for ($i = $strlen - 1; $i >= 0; $i--) {
-                $reverseIp .= $uncompressed[$i] . '.';
-            }
-            $reverseIp .= 'ip6.arpa';
-        } else {
-            return false; // Not a valid IP address
+    /**
+     * The host names an IP address's reverse DNS (PTR) records give, for the Requests tab and the
+     * value menu's "Look up host name". Returns [ 'hosts' => [...] ] when the IP has a host name,
+     * or [ 'error' => ... ]: 'invalid' (not one IP address), 'none' (the lookup worked but the IP
+     * has no host name) or 'failed' (the DNS lookup itself failed). The IP's owner controls its PTR
+     * record, so a host name is only a hint, not proof of who the IP belongs to. Host names are
+     * untrusted: escape them. Uses dns_get_record(), as gethostbyaddr() can be too slow
+     * (https://web-performance.ch/web/php-gethostbyaddrip-too-slow/).
+     */
+    public static function reverse_lookup( $ip ) : array {
+        $name = self::reverse_dns_name( (string) $ip );
+        if ( $name === '' ) {
+            return [ 'error' => 'invalid' ];
         }
-
-        $records = false;
-        $cache_key = false;
-
-        if (wp_using_ext_object_cache()) {
-            // Check if the result is already cached
-            $cache_key = 'bottle_reverse_dns_' . md5($reverseIp);
-            $cached_result = wp_cache_get($cache_key, BOTTLE_PREFIX);
-            if ($cached_result !== false) {
-                BottleUtils::debug_log('Using cached reverse DNS result for ' . $ip . ': ' . implode(', ', array_column($cached_result, 'target')));
-                $records = $cached_result; // Use cached result for further processing
+        // every answer is cached, "no host name" too: most bots' IPs have none, and the Requests
+        // tab looks up every row on each refresh. A failed lookup is cached for a minute only: a
+        // DNS server that doesn't answer can take seconds each time, but may answer again soon.
+        // Only with a persistent object cache: as transients, every IP would add database rows
+        $cache = wp_using_ext_object_cache();
+        $cache_key = 'bottle_rdns_' . md5( $name );
+        if ( $cache ) {
+            $cached = wp_cache_get( $cache_key, BOTTLE_PREFIX );
+            if ( is_array( $cached ) and ( isset( $cached['hosts'] ) or isset( $cached['error'] ) ) ) {
+                BottleUtils::debug_log( 'Using cached reverse DNS result for ' . $ip . ': ' . self::reverse_lookup_summary( $cached ) );
+                return $cached;
             }
         }
-
-        $attempt = 0;
-        while ($attempt < $retries) {
-            try {
-
-                if (!$records) {
-                    BottleUtils::debug_log('Performing reverse DNS lookup for ' . $ip . ': ' . $reverseIp);
-                    $records = @dns_get_record($reverseIp, DNS_PTR);
-                    if (wp_using_ext_object_cache() && $cache_key && $records) {
-                        wp_cache_set($cache_key, $records, BOTTLE_PREFIX, MINUTE_IN_SECONDS * 5);
-                    }
-                }
-
-                if ($records) {
-                    foreach ($records as $record) {
-                        if (isset($record['target'])) {
-                            $hostnames[] = $record['target'];
-                        }
-                    }
-                }
-                return (!empty($hostnames)) ? $hostnames : false;
-            } catch (Exception $e) {
-                // Increment the attempt counter and retry if the limit is not reached
-                $attempt++;
-                if ($attempt >= $retries) {
-                    return false; // Return false if all retries are exhausted
-                }
+        // false when the lookup fails; an empty list when the IP has no PTR record
+        BottleUtils::debug_log( 'Performing reverse DNS lookup for ' . $ip . ': ' . $name );
+        $records = @dns_get_record( $name, DNS_PTR );
+        if ( $records === false ) {
+            $result = [ 'error' => 'failed' ];
+            BottleUtils::debug_log( 'Reverse DNS result for ' . $ip . ': ' . self::reverse_lookup_summary( $result ) );
+            if ( $cache ) {
+                wp_cache_set( $cache_key, $result, BOTTLE_PREFIX, self::REVERSE_DNS_FAILED_CACHE_SECONDS );
             }
+            return $result;
         }
+        $hosts = array_values( array_unique( array_filter( array_column( $records, 'target' ), 'is_string' ) ) );
+        $result = $hosts ? [ 'hosts' => $hosts ] : [ 'error' => 'none' ];
+        BottleUtils::debug_log( 'Reverse DNS result for ' . $ip . ': ' . self::reverse_lookup_summary( $result ) );
+        if ( $cache ) {
+            wp_cache_set( $cache_key, $result, BOTTLE_PREFIX, self::REVERSE_DNS_CACHE_SECONDS );
+        }
+        return $result;
     }
 
-    // todo pass in a "format" or table type parameter so we can switch on that instead of this
-    // hack with the number of split items.
-    public static function format_for_table($data) {
+    // a reverse_lookup() result in words, for the debug log
+    private static function reverse_lookup_summary( array $result ) : string {
+        if ( ! empty( $result['hosts'] ) ) {
+            return implode( ', ', $result['hosts'] );
+        }
+        $errors = [ 'none' => 'no host name', 'failed' => 'no answer from DNS', 'invalid' => 'not an IP address' ];
+        return $errors[ $result['error'] ?? '' ] ?? 'unknown';
+    }
+
+    // the reverse DNS name to look up for an IP address (4.3.2.1.in-addr.arpa, or the nibbles of an
+    // IPv6 address under ip6.arpa), or '' when it isn't one IP address
+    private static function reverse_dns_name( string $ip ) : string {
+        if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
+            return implode( '.', array_reverse( explode( '.', $ip ) ) ) . '.in-addr.arpa';
+        }
+        if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6 ) ) {
+            return implode( '.', str_split( strrev( bin2hex( inet_pton( $ip ) ) ) ) ) . '.ip6.arpa';
+        }
+        return '';
+    }
+
+    // the host names for the Requests tab's IP column (see reverse_lookup()), or false for none
+    public static function get_host_reverse_loopup_and_cache( $ip ) {
+        $result = self::reverse_lookup( $ip );
+        return $result['hosts'] ?? false;
+    }
+
+    // the kinds of log entry, one per log file
+    const LOG_ENTRY_REQUEST = 'request';    // the request tracking log (Requests tab)
+    const LOG_ENTRY_THROTTLE = 'throttle';  // the throttle log (Log, UAs, Paths and IPs tabs)
+    const LOG_ENTRY_BOT = 'bot';            // the bot log (Bot Metrics)
+
+    /**
+     * One log line as named fields, or null for a line that isn't in any of its log's layouts.
+     * Each log's older layouts are handled here, so callers never count fields. Values are the
+     * raw logged text (ip, path and user agent are attacker-controlled: escape them for display);
+     * 'time' is as logged, in UTC (site_time() converts it).
+     *
+     *   request:  time, ip, action, path, ua, exclude, session, request, pow
+     *   throttle: time, ip, reason, path, ua, is_bot, verified, detail
+     *   bot:      time, ip, ua, verified, path
+     *
+     * verified is 'verified', 'unverified' or '' (not a bot, or not known); detail is the JSON
+     * explaining a 404 refusal, or ''. legacy is true for an older layout, missing fields:
+     * request lines before 0.2.8 have no user agent, and the oldest throttle lines are only
+     * time|ip|reason|path. The bot log's user agent field carries the verification as a
+     * ::verified / ::unverified suffix, which is split off into verified.
+     */
+    public static function parse_log_entry( $line, string $type ) : ?array {
+        $line = rtrim( (string) $line, "\r\n" );
+        if ( $line === '' ) {
+            return null;
+        }
+        $f = explode( '|', $line );
+        $n = sizeof( $f );
+        switch ( $type ) {
+            case self::LOG_ENTRY_REQUEST:
+                if ( $n == 9 ) {
+                    return [ 'time' => $f[0], 'ip' => $f[1], 'action' => $f[2], 'path' => $f[3], 'ua' => $f[4], 'exclude' => $f[5], 'session' => $f[6], 'request' => $f[7], 'pow' => $f[8], 'legacy' => false ]; // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- a log field, not a query argument
+                }
+                // before 0.2.8, without the user agent; remove in future
+                if ( $n == 8 ) {
+                    return [ 'time' => $f[0], 'ip' => $f[1], 'action' => $f[2], 'path' => $f[3], 'ua' => '', 'exclude' => $f[4], 'session' => $f[5], 'request' => $f[6], 'pow' => $f[7], 'legacy' => true ]; // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- a log field, not a query argument
+                }
+                return null;
+
+            case self::LOG_ENTRY_THROTTLE:
+                if ( $n == 7 or $n == 8 ) {
+                    return [ 'time' => $f[0], 'ip' => $f[1], 'reason' => $f[2], 'path' => $f[3], 'ua' => $f[4], 'is_bot' => $f[5] === 'bot', 'verified' => self::verified_state( $f[6] ), 'detail' => $f[7] ?? '', 'legacy' => false ];
+                }
+                // the oldest layout, without the user agent and bot fields; remove in future
+                if ( $n == 4 ) {
+                    return [ 'time' => $f[0], 'ip' => $f[1], 'reason' => $f[2], 'path' => $f[3], 'ua' => '', 'is_bot' => false, 'verified' => '', 'detail' => '', 'legacy' => true ];
+                }
+                return null;
+
+            case self::LOG_ENTRY_BOT:
+                if ( $n == 4 ) {
+                    $ua = $f[2];
+                    $verified = '';
+                    if ( preg_match( '/::(verified|unverified)$/', $ua, $m ) ) {
+                        $verified = $m[1];
+                        $ua = substr( $ua, 0, -strlen( $m[0] ) );
+                    }
+                    return [ 'time' => $f[0], 'ip' => $f[1], 'ua' => $ua, 'verified' => $verified, 'path' => $f[3], 'legacy' => false ];
+                }
+                return null;
+        }
+        BottleUtils::debug_log( 'parse_log_entry: unknown log entry type ' . $type );
+        return null;
+    }
+
+    /**
+     * parse_log_entry() for each line, leaving out the lines it can't read. Keys are kept, so
+     * callers can match entries back to their lines.
+     */
+    public static function parse_log_entries( $lines, string $type ) : array {
+        $entries = [];
+        foreach ( (array) $lines as $key => $line ) {
+            $entry = self::parse_log_entry( $line, $type );
+            if ( $entry !== null ) {
+                $entries[ $key ] = $entry;
+            }
+        }
+        return $entries;
+    }
+
+    // a log entry's time (UTC, as logged) in the site's timezone
+    public static function site_time( string $time ) : DateTime {
+        $dt = new DateTime( $time );
+        $dt->setTimezone( wp_timezone() );
+        return $dt;
+    }
+
+    /**
+     * Table rows for log lines of one kind ($entry_type: LOG_ENTRY_REQUEST or LOG_ENTRY_THROTTLE).
+     * Lines parse_log_entry() can't read are skipped.
+     */
+    public static function format_for_table( $data, string $entry_type ) {
 
         $start = microtime(true);
 
+        $formatters = [
+            self::LOG_ENTRY_REQUEST  => [ __CLASS__, 'format_request_entry' ],
+            self::LOG_ENTRY_THROTTLE => [ __CLASS__, 'format_throttle_entry' ],
+        ];
+        if ( ! isset( $formatters[ $entry_type ] ) ) {
+            BottleUtils::debug_log( 'format_for_table: unknown log entry type ' . $entry_type );
+            return [];
+        }
+
         $output = [];
-        if ($data and is_array($data)) {
-            foreach ( $data as $line ) {
-                if ($line) {
-                    $newitem = false;
-                    $items = explode('|', $line);
-                    switch( sizeof($items) ) {
-
-                        // new version of reqeusts tab format as of 0.2.8
-                        case 9:
-                            $dt = new DateTime( $items[0] );
-                            $dt->setTimezone( wp_timezone() );
-                            $fqdn = '';
-                            
-                            // don't do lookup unless ajax due to possible initial load performance hit
-                            if (wp_doing_ajax()) {
-                                // don't perform host lookup if we got multiple IPs back
-                                if (strpos($items[1], ',') === false) {
-                                    $reverse_lookup = self::get_host_reverse_loopup_and_cache($items[1]);
-                                    if ($reverse_lookup) {
-                                        $fqdn = implode(', ', $reverse_lookup);
-                                    }
-                                }
-                            }
-                            
-                            // category tag (icon + label) for bots; '' for everything else. Not
-                            // clickable here: its popup lists throttle log entries, and most
-                            // requests in this log were never throttled, so it would usually be empty
-                            $bot_image = self::bot_tag( $items[4], false );
-
-                            // truncate for tooltip
-                            $host = $fqdn;
-                            $host = self::truncate_string_right( $host, 25 );                            
-
-                            // note: ip, user agent, path, and reverse DNS (PTR) hostnames are all
-                            // attacker-controlled and must be escaped.
-                            $newitem = [
-                                'time'      => '<nobr>' . esc_html($dt->format("Y-m-d")) . '</nobr> <nobr>' . esc_html($dt->format("H:i:s")) . '</nobr>',
-                                'req_ip'    => esc_html($items[1]) . '<br />' . '<span style="white-space: nowrap;" title="' . esc_attr($fqdn) . '">' . esc_html($host) . '</span>',
-                                // bot (type tag + name), then the full user agent: the same order as
-                                // the other tables. This log has no IP verification field, so the bot
-                                // name is shown without Verified / Not Verified
-                                'bot'       => $bot_image !== '' ? self::bot_cell( $items[4], '', true, false ) : '',
-                                'ua'        => esc_html( $items[4] ),
-                                'action'    => self::format_action_cell($items[2]),
-                                'path'      => esc_html($items[3]),
-                                'exclude'   => self::format_cell($items[5]), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- a table column key, not a query argument
-                                'session'   => self::format_cell($items[6]),
-                                'request'   => self::format_cell($items[7]),
-                                'pow'       => self::format_cell($items[8]),
-                            ];
-                            break;
-                        
-                        // temporarily preserving old format used for the requests tab; remove this
-                        case 8:
-                            $dt = new DateTime( $items[0] );
-                            $dt->setTimezone( wp_timezone() );
-                            $newitem = [
-                                'time'      => '<span style="white-space: nowrap;">' . esc_html($dt->format("Y-m-d H:i:s")) . '</span>',
-                                'req_ip'    => esc_html($items[1]),
-                                'action'    => self::format_action_cell($items[2]),
-                                'path'      => esc_html($items[3]),
-                                'exclude'   => self::format_cell($items[4]), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- a table column key, not a query argument
-                                'session'   => self::format_cell($items[5]),
-                                'request'   => self::format_cell($items[6]),
-                                'pow'       => self::format_cell($items[7]),
-                            ];
-                            break;
-                        
-                        // old throttle log format
-                        case 4:
-                            $dt = new DateTime( $items[0] );
-                            $dt->setTimezone( wp_timezone() );
-                            $newitem = [
-                                'time'      => '<span style="white-space: nowrap;">' . esc_html($dt->format("Y-m-d H:i:s")) . '</span>',
-                                'ip'        => esc_html($items[1]),
-                                'action'    => self::format_for_reason($items[2]),
-                                'path'      => esc_html($items[3]),
-                            ];
-                            break;
-
-                        // new throttle log format
-                        case 7:
-                            $dt = new DateTime( $items[0] );
-                            $dt->setTimezone( wp_timezone() );
-                            $ua = $items[4];
-
-                            $newitem = [
-                                'time'      => '<span style="white-space: nowrap;">' . esc_html($dt->format("Y-m-d H:i:s")) . '</span>',
-                                'ip'        => self::filter_link( 'log', 'ip', $items[1], esc_html($items[1]) ),
-                                'ua'        => self::filter_link( 'log', 'ua', $ua, esc_html($ua), $ua ),
-                                'bot'       => $items[5] === 'bot' ? self::bot_cell( $ua, self::verified_state( $items[6] ) ) : '',
-                                'action'    => self::filter_link( 'log', 'action', $items[2], self::format_for_reason($items[2]) ),
-                                'path'      => self::filter_link( 'log', 'path', $items[3], esc_html($items[3]) ),
-                            ];
-                            break;
-
-                    }
-                    if ($newitem) {
-                        array_push( $output, $newitem );
-                    }
-                }
-            }
+        foreach ( self::parse_log_entries( $data, $entry_type ) as $entry ) {
+            $output[] = call_user_func( $formatters[ $entry_type ], $entry );
         }
         BottleUtils::debug_log( 'Format table data elapsed: ' . floor(floatval(microtime(true) - $start) * 1000) . ' ms ' );
         return $output;
+    }
+
+    // a Requests tab row for a parsed request tracking log entry
+    private static function format_request_entry( array $e ) : array {
+        $dt = self::site_time( $e['time'] );
+
+        // the layout before 0.2.8: no user agent, and plain cells; remove in future
+        if ( $e['legacy'] ) {
+            return [
+                'time'      => '<span style="white-space: nowrap;">' . esc_html($dt->format("Y-m-d H:i:s")) . '</span>',
+                'req_ip'    => esc_html($e['ip']),
+                'action'    => self::format_action_cell($e['action']),
+                'path'      => esc_html($e['path']),
+                'exclude'   => self::format_cell($e['exclude']), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- a table column key, not a query argument
+                'session'   => self::format_cell($e['session']),
+                'request'   => self::format_cell($e['request']),
+                'pow'       => self::format_cell($e['pow']),
+            ];
+        }
+
+        $fqdn = '';
+        // don't do lookup unless ajax due to possible initial load performance hit
+        if (wp_doing_ajax()) {
+            // don't perform host lookup if we got multiple IPs back
+            if (strpos($e['ip'], ',') === false) {
+                $reverse_lookup = self::get_host_reverse_loopup_and_cache($e['ip']);
+                if ($reverse_lookup) {
+                    $fqdn = implode(', ', $reverse_lookup);
+                }
+            }
+        }
+
+        // category tag (icon + label) for bots; '' for everything else. Not
+        // clickable here: its popup lists throttle log entries, and most
+        // requests in this log were never throttled, so it would usually be empty
+        $bot_image = self::bot_tag( $e['ua'], false );
+
+        // truncate for tooltip
+        $host = self::truncate_string_right( $fqdn, 25 );
+
+        // note: ip, user agent, path, and reverse DNS (PTR) hostnames are all
+        // attacker-controlled and must be escaped.
+        return [
+            'time'      => '<nobr>' . esc_html($dt->format("Y-m-d")) . '</nobr> <nobr>' . esc_html($dt->format("H:i:s")) . '</nobr>',
+            // ip, user agent and path open the value menu, like the throttle
+            // tables (filters go to the Log tab: this table has none)
+            'req_ip'    => self::filter_link( 'requests', 'ip', $e['ip'], esc_html($e['ip']) ) . '<br />' . '<span style="white-space: nowrap;" title="' . esc_attr($fqdn) . '">' . esc_html($host) . '</span>',
+            // bot (type tag + name), then the full user agent: the same order as
+            // the other tables. This log has no IP verification field, so the bot
+            // name is shown without Verified / Not Verified
+            'bot'       => $bot_image !== '' ? self::bot_cell( $e['ua'], '' ) : '',
+            'ua'        => self::filter_link( 'requests', 'ua', $e['ua'], esc_html( $e['ua'] ), null, [ 'bot' => $bot_image !== '' ? '1' : '' ] ),
+            'action'    => self::format_action_cell($e['action']),
+            'path'      => self::filter_link( 'requests', 'path', $e['path'], esc_html($e['path']) ),
+            'exclude'   => self::format_cell($e['exclude']), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- a table column key, not a query argument
+            'session'   => self::format_cell($e['session']),
+            'request'   => self::format_cell($e['request']),
+            'pow'       => self::format_cell($e['pow']),
+        ];
+    }
+
+    // a Log tab row for a parsed throttle log entry
+    private static function format_throttle_entry( array $e ) : array {
+        $time = '<span style="white-space: nowrap;">' . esc_html( self::site_time( $e['time'] )->format("Y-m-d H:i:s") ) . '</span>';
+
+        // the oldest layout: no user agent or bot fields, and plain cells; remove in future
+        if ( $e['legacy'] ) {
+            return [
+                'time'      => $time,
+                'ip'        => esc_html($e['ip']),
+                'action'    => self::format_for_reason($e['reason']),
+                'path'      => esc_html($e['path']),
+            ];
+        }
+
+        $reason = self::format_for_reason( $e['reason'], $e['is_bot'] );
+        return [
+            'time'      => $time,
+            'ip'        => self::filter_link( 'log', 'ip', $e['ip'], esc_html($e['ip']) ),
+            'ua'        => self::filter_link( 'log', 'ua', $e['ua'], esc_html($e['ua']), $e['ua'], [ 'bot' => $e['is_bot'] ? '1' : '' ] ),
+            'bot'       => $e['is_bot'] ? self::bot_cell( $e['ua'], $e['verified'] ) : '',
+            'action'    => self::filter_link( 'log', 'action', $e['reason'], $reason, null, [ 'label' => wp_strip_all_tags( $reason ) ] ),
+            'path'      => self::filter_link( 'log', 'path', $e['path'], esc_html($e['path']), null, [ 'reason' => $e['reason'] ] )
+                           . ( $e['detail'] !== '' ? self::format_404_detail( $e['detail'] ) : '' ),
+        ];
+    }
+
+    /**
+     * A row for the value popup's table, from a parsed throttle or bot log entry: time (site
+     * timezone), ip, reason (display markup, or '' for none), path, user agent. bottle-ajax.js
+     * reads the fields by position (BOTTLE_FILTER_COLUMNS).
+     */
+    public static function popup_row( array $e, string $reason_html ) : array {
+        return [ self::site_time( $e['time'] )->format( 'Y-m-d H:i:s' ), $e['ip'], $reason_html, $e['path'], $e['ua'] ];
+    }
+
+    /**
+     * What caused a 404 refusal, shown under its path on the Log tab: the IP's latest 404s (or just
+     * that the IP is over its limit), the URL that was over its own limit, or the instant-block entry
+     * that matched. The logged path has no query string, so a refusal logged on / is often for
+     * /?p=99999 or similar: the URL shows which. The latest paths are value chips like the Path
+     * column's: their menu adds a path to the 404 ignore list on the Settings tab (bottle-ajax.js),
+     * as the row's own path does. Paths are attacker-controlled.
+     */
+    private static function format_404_detail( $json ) : string {
+        $detail = json_decode( (string) $json, true );
+        if ( ! is_array( $detail ) ) {
+            return '';
+        }
+        $out = '';
+        if ( isset( $detail['instant'] ) and is_string( $detail['instant'] ) ) {
+            $out = sprintf(
+                /* translators: %s: the instant-block list entry that matched, such as .sql */
+                esc_html__( 'Instant block: %s', 'bottle' ),
+                '<code>' . esc_html( $detail['instant'] ) . '</code>'
+            );
+        } else if ( isset( $detail['recent'] ) and is_array( $detail['recent'] ) ) {
+            $paths = array_values( array_unique( array_filter( $detail['recent'], 'is_string' ) ) );
+            $list = '';
+            foreach ( array_reverse( $paths ) as $p ) {
+                // a path cut short for the log (BottleTest404::shown_path) isn't the real path, so
+                // filtering by it or ignoring it would match nothing: plain text
+                $cut = substr( $p, -strlen( '…' ) ) === '…';
+                $list .= '<li>' . ( $cut ? esc_html( $p ) : self::filter_link( 'log', 'path', $p, esc_html( $p ), null, [ 'reason' => BOTTLE_REASON_HTTP_404s ] ) ) . '</li>';
+            }
+            $out = esc_html__( 'Too many 404s from this IP. Latest:', 'bottle' ) . '<ul>' . $list . '</ul>';
+        } else if ( isset( $detail['path'] ) and is_string( $detail['path'] ) ) {
+            $out = sprintf(
+                /* translators: %s: the URL (path and query string) that was refused, such as /?p=99999 */
+                esc_html__( 'Too many 404s for this URL: %s', 'bottle' ),
+                '<code>' . esc_html( $detail['path'] ) . '</code>'
+            );
+        } else if ( ! empty( $detail['ip'] ) ) {
+            $out = esc_html__( 'This IP is over its 404 limit.', 'bottle' );
+        }
+        return $out !== '' ? '<div class="bottle-404-why">' . $out . '</div>' : '';
     }
 
     public static function truncate_string_right( $string, $max ) {

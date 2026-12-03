@@ -1,6 +1,8 @@
 <?php
 defined( 'ABSPATH' ) or die( 'Error' );
 
+require_once __DIR__ . '/bottle-defaults.php';
+
 class BottleUtils {
 
 	/**
@@ -27,7 +29,23 @@ class BottleUtils {
             // todo return $r; refactor
             $r = wp_cache_incr( $key, 1, BOTTLE_PREFIX );
         } else {
-            set_transient( $key, $new_value, $expire );
+            // keep the expiry the count started with, as the object cache does: set_transient() alone
+            // would push it to a full $expire from now on every increment, so a steady trickle (one
+            // event every 30 seconds against a 60-second window) would never let the count expire
+            // Both options were just read by count_get(), so these get_option() calls cost no query.
+            // While the window is open only the value is written: set_transient() would also rewrite
+            // the expiry row, even unchanged (it's stored as a string and compared to an integer),
+            // so this saves a SELECT and an UPDATE per increment
+            $until = (int) get_option( '_transient_timeout_' . $key );
+            if ( $until > time() and get_option( '_transient_' . $key ) !== false ) {
+                update_option( '_transient_' . $key, $new_value );
+            } else {
+                // no window yet, or it has just ended
+                set_transient( $key, $new_value, $until ? 1 : $expire );
+            }
+
+            // formerly had a bug resetting the expiry:
+            // set_transient( $key, $new_value, $expire );      // sets expiry to now + $expire again
         }
     }
 
@@ -93,6 +111,47 @@ class BottleUtils {
             wp_cache_set( $key, $value, BOTTLE_PREFIX, $expire );
         } else {
             set_transient( $key, $value, $expire );
+        }
+    }
+
+    /**
+     * Start one of at most $limit things running at once (Page matching cap), counted in the
+     * persistent object cache so every PHP worker shares the count. Returns the key to pass to
+     * concurrent_leave() when done; false when $limit are already running (nothing is counted);
+     * or '' when it can't be counted (no persistent object cache, or the cache refused), which
+     * callers treat as allowed.
+     *
+     * A worker that's killed never calls concurrent_leave(), so a count could only grow. To keep
+     * that from shrinking the cap for good, the count is kept per minute: a request adds to this
+     * minute's key and takes away from the same key when done, and the total is this minute's key
+     * plus the last one's. A count left behind stops mattering within two minutes, without relying
+     * on how a cache backend handles expiry on increments. A page running longer than that stops
+     * being counted, so the cap can only be generous, never stuck.
+     */
+    public static function concurrent_enter( string $key, int $limit ) {
+        if ( $limit <= 0 or ! wp_using_ext_object_cache() ) {
+            return '';
+        }
+        $minute = intdiv( time(), 60 );
+        $now = $key . '_' . $minute;
+        // add() only creates it, so the expiry (just for cleanup) is set once
+        wp_cache_add( $now, 0, BOTTLE_PREFIX, 3 * MINUTE_IN_SECONDS );
+        $count = wp_cache_incr( $now, 1, BOTTLE_PREFIX );
+        if ( $count === false ) {
+            return '';
+        }
+        $before = (int) wp_cache_get( $key . '_' . ( $minute - 1 ), BOTTLE_PREFIX );
+        if ( (int) $count + max( 0, $before ) > $limit ) {
+            wp_cache_decr( $now, 1, BOTTLE_PREFIX );
+            return false;
+        }
+        return $now;
+    }
+
+    // the end of something concurrent_enter() started: $counted is the key it returned
+    public static function concurrent_leave( string $counted ) {
+        if ( $counted !== '' ) {
+            wp_cache_decr( $counted, 1, BOTTLE_PREFIX );
         }
     }
 
@@ -191,11 +250,14 @@ class BottleUtils {
             case 'BottleTestRequestPre404':
                 require 'tests/request/test-requestRatePerIP.php';
                 require 'tests/request/test-requestRatePerBot.php';
-                return ['BottleTestRequestPerBotRequestRate', 'BottleTestRequestPerIPRequestRate'];
+                require_once 'tests/request/test-404.php'; // holds both 404 tests
+                // the early 404 check goes first: an IP already over its 404 limit is refused
+                // without touching the rate counters
+                return ['BottleTest404Early', 'BottleTestRequestPerBotRequestRate', 'BottleTestRequestPerIPRequestRate'];
                 break;
             case 'BottleTestRequestPost404':
-                require 'tests/request/test-static404.php';
-                return ['BottleTestStatic404'];
+                require_once 'tests/request/test-404.php';
+                return ['BottleTest404'];
                 break;
         }
         return [];
@@ -245,12 +307,172 @@ class BottleUtils {
         return str_replace( ['|', "\r", "\n"], ['', '', ''], (string) $value );
     }
 
-    public static function log( $ip, $ua, $bot, $verified, $verifiable, $reason, $path ) {
+    /**
+     * Throttle log line: time|ip|reason|path|ua|bot|verified, plus an optional eighth field of
+     * details. Only 404 refusals write it (a JSON object saying which 404s or instant-block entry
+     * caused the refusal); BottleAdminUtils::format_for_table() shows it under the path.
+     */
+    public static function log( $ip, $ua, $bot, $verified, $verifiable, $reason, $path, $detail = '' ) {
         if ( defined('BOTTLE_LOGGING_ENABLED') and BOTTLE_LOGGING_ENABLED ) {
-            $str = implode('|', array_map( [ __CLASS__, 'log_field' ], [ $ip, $reason, $path, $ua, ($bot) ? 'bot' : '', ($verified) ? 'verified' : (($verifiable) ? 'unverified' : '') ] ));
+            $fields = [ $ip, $reason, $path, $ua, ($bot) ? 'bot' : '', ($verified) ? 'verified' : (($verifiable) ? 'unverified' : '') ];
+            if ( $detail !== '' ) {
+                $fields[] = $detail;
+            }
+            $str = implode('|', array_map( [ __CLASS__, 'log_field' ], $fields ));
             $logpath = self::get_log_file_path();
             self::log_string( $str, $logpath );
         }
+    }
+
+    /**
+     * The URL and IP pattern settings (exclusions): regular expressions, one per
+     * line (or separated by |, as saved before 0.5.1), joined into one alternation for preg_match
+     * with / delimiters. Blank lines are dropped, and unescaped slashes are escaped so an entry
+     * like blog/2024 doesn't end the expression. $strip_leading_slash: for lists matched after
+     * ^\/, so an entry written as /wp-json works the same as wp-json.
+     */
+    public static function pattern_list( $value, bool $strip_leading_slash = false ) : string {
+        $entries = [];
+        foreach ( preg_split( '/[\r\n|]+/', (string) $value ) as $entry ) {
+            $entry = trim( $entry );
+            if ( $strip_leading_slash ) {
+                $entry = ltrim( $entry, '/' );
+            }
+            if ( $entry !== '' ) {
+                $entries[] = preg_replace( '~(?<!\\\\)/~', '\\/', $entry );
+            }
+        }
+        return implode( '|', $entries );
+    }
+
+    /**
+     * Whether an entry is an IP address (IPv4 or IPv6) or a CIDR range (192.168.0.0/24,
+     * 2001:db8::/32), the forms the excluded IP list takes.
+     */
+    public static function is_ip_or_cidr( string $entry ) : bool {
+        return self::ip_range( $entry ) !== null;
+    }
+
+    // [ packed network address, prefix bits ] for an IP or CIDR entry, or null for anything else
+    private static function ip_range( string $entry ) {
+        $entry = trim( $entry );
+        $bits = null;
+        if ( strpos( $entry, '/' ) !== false ) {
+            [ $entry, $bits ] = explode( '/', $entry, 2 );
+            if ( ! ctype_digit( $bits ) ) {
+                return null;
+            }
+            $bits = (int) $bits;
+        }
+        if ( filter_var( $entry, FILTER_VALIDATE_IP ) === false ) {
+            return null;
+        }
+        $packed = inet_pton( $entry );
+        $max = strlen( $packed ) * 8;   // 32 for IPv4, 128 for IPv6
+        if ( $bits === null ) {
+            $bits = $max;
+        } else if ( $bits > $max ) {
+            return null;
+        }
+        return [ $packed, $bits ];
+    }
+
+    /**
+     * The excluded IP list: one entry per line (or |-separated, as stored). An IP address matches
+     * only itself; a CIDR range (192.168.0.0/24, 2001:db8::/32) matches every address in it.
+     * Entries saved before 0.5.1 in other forms still work as they did: the start of an address
+     * (192.0.2.) matches addresses beginning with it, and anything else is a regular expression
+     * matched anywhere in the address. Returns the first entry that matches, or '' for none.
+     */
+    public static function ip_list_match( string $ip, $list ) : string {
+        static $parsed = [];
+        $list = (string) $list;
+        $packed_ip = filter_var( $ip, FILTER_VALIDATE_IP ) !== false ? inet_pton( $ip ) : false;
+        if ( trim( $list ) === '' ) {
+            return '';
+        }
+        if ( ! isset( $parsed[ $list ] ) ) {
+            $parsed[ $list ] = [];
+            foreach ( preg_split( '/[\r\n|]+/', $list ) as $entry ) {
+                $entry = trim( $entry );
+                if ( $entry !== '' ) {
+                    $parsed[ $list ][] = [ $entry, self::ip_range( $entry ) ];
+                }
+            }
+        }
+        foreach ( $parsed[ $list ] as [ $entry, $range ] ) {
+            if ( $range !== null ) {
+                [ $net, $bits ] = $range;
+                if ( $packed_ip === false or strlen( $packed_ip ) !== strlen( $net ) ) {
+                    continue;   // IPv4 never matches an IPv6 range, and the reverse
+                }
+                $bytes = intdiv( $bits, 8 );
+                if ( substr( $packed_ip, 0, $bytes ) !== substr( $net, 0, $bytes ) ) {
+                    continue;
+                }
+                $rest = $bits % 8;
+                if ( $rest ) {
+                    $mask = ( 0xFF << ( 8 - $rest ) ) & 0xFF;
+                    if ( ( ord( $packed_ip[ $bytes ] ) & $mask ) !== ( ord( $net[ $bytes ] ) & $mask ) ) {
+                        continue;
+                    }
+                }
+                return $entry;
+            }
+            // older entries: the start of an address, or a regular expression
+            if ( preg_match( '/^[0-9a-f.:]+$/i', $entry ) ) {
+                if ( stripos( $ip, $entry ) === 0 ) {
+                    return $entry;
+                }
+            } else if ( @preg_match( '/' . str_replace( '/', '\/', $entry ) . '/', $ip ) ) {
+                return $entry;
+            }
+        }
+        return '';
+    }
+
+    /**
+     * Path lists, as used by the 404 settings: one entry per line (or separated by |), matched
+     * against the request path ignoring case. An entry that starts with "/" matches the start of
+     * the path, one that starts with "." matches the end (a file extension), and anything else
+     * matches anywhere in it. "*" matches any run of characters. Entries are plain text, not
+     * regular expressions. $extensions false: no end matching, so ".ext" matches anywhere like any
+     * other text (Overall matching URLs).
+     *
+     * Returns the first entry that matches, or '' for none.
+     */
+    public static function path_list_match( string $path, $list, bool $extensions = true ) : string {
+        static $compiled = [];
+        $list = (string) $list;
+        if ( trim( $list ) === '' ) {
+            return '';
+        }
+        $cache_key = ( $extensions ? 'e:' : 'n:' ) . $list;
+        if ( ! isset( $compiled[ $cache_key ] ) ) {
+            $compiled[ $cache_key ] = [];
+            foreach ( preg_split( '/[\r\n|]+/', $list ) as $entry ) {
+                $entry = trim( $entry );
+                if ( $entry === '' ) {
+                    continue;
+                }
+                $body = str_replace( '\*', '.*', preg_quote( strtolower( $entry ), '#' ) );
+                if ( $entry[0] === '/' ) {
+                    $regex = '#^' . $body . '#';
+                } else if ( $extensions and $entry[0] === '.' ) {
+                    $regex = '#' . $body . '$#';
+                } else {
+                    $regex = '#' . $body . '#';
+                }
+                $compiled[ $cache_key ][ $entry ] = $regex;
+            }
+        }
+        $path = strtolower( $path );
+        foreach ( $compiled[ $cache_key ] as $entry => $regex ) {
+            if ( preg_match( $regex, $path ) ) {
+                return (string) $entry;
+            }
+        }
+        return '';
     }
 
     public static function log_bot( $ip, $ua, $verified, $is_verifiable_bot, $path ) {
@@ -609,6 +831,7 @@ define('BOTTLE_REASON_SESSION_IPS',     'session_ips');
 define('BOTTLE_REASON_SESSION_RATE',    'session_rate');
 define('BOTTLE_REASON_OVERALL',         'overall_throttle');
 define('BOTTLE_REASON_POW_SOLVED',      'PoW_solved');
+define('BOTTLE_REASON_BUSY',           'overall_busy'); // Page matching cap: over the cap, sent the busy page
 
 define('BOTTLE_RESULT_NOTRUN',          0);
 define('BOTTLE_RESULT_OK',              1);
@@ -740,6 +963,7 @@ class BottleTestResult {
 	public string $message;
     public string $uri;
     public bool $pow_solved;
+    public string $detail; // extra throttle log field; see BottleUtils::log()
 
 	public function __construct() {
         $this->test = '';
@@ -750,5 +974,6 @@ class BottleTestResult {
 		$this->message = false;
         $this->uri = false;
         $this->pow_solved = false;
+        $this->detail = '';
 	}
 }

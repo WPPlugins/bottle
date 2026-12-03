@@ -529,18 +529,30 @@
   margin: 0;
   float: none;
 }
+/* The text fields start narrow and grow to fill the row, so the Filter button and "Clear
+   filters" stay on the same line as the fields. A flex row wraps by each item's starting
+   width, before any shrinking, which is why the start is small and the full size is a max. */
 .bottle-filters input[type="search"] {
-  width: 9.5rem;
+  flex: 1 1 6.5rem;
+  width: auto;
+  min-width: 0;
+  max-width: 9.5rem;
   padding: 0 8px;
   line-height: 28px;
 }
 .bottle-filters .bottle-filters__text--ua,
 .bottle-filters .bottle-filters__text--path {
-  width: 11.5rem;
+  max-width: 11.5rem;
 }
 .bottle-filters select {
+  flex: 0 1 auto;
   max-width: 12.5rem;
   line-height: 28px;
+}
+.bottle-filters .button,
+.bottle-filters .bottle-filters__clear {
+  flex: none;
+  white-space: nowrap;
 }
 .bottle-filters .bottle-filters__clear {
   margin-left: 2px;
@@ -571,6 +583,50 @@
   }
 }
 
+/* ----- table loading overlay (bottle_table_loading in bottle-ajax.js) -----
+   The rows fade and stop taking clicks while new ones load. Both wait 150ms before showing, so a
+   fast response never flashes the overlay. */
+.bottle-tabs__panels > div {
+  position: relative; /* the overlay is placed against the tab panel */
+}
+.bottlelist tbody {
+  transition: opacity 0.15s ease 0s;
+}
+.bottlelist.is-loading tbody {
+  opacity: 0.35;
+  pointer-events: none;
+  transition-delay: 0.15s;
+}
+.bottle-table-loading {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 80px;
+  padding-top: 56px; /* below the header row */
+  box-sizing: border-box;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.15s ease 0s, visibility 0s linear 0.15s;
+}
+.bottle-table-loading.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.15s ease 0.15s, visibility 0s linear 0.15s;
+}
+.bottle-table-loading .bottle-spinner {
+  position: sticky;
+  top: 40vh;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bottlelist tbody,
+  .bottle-table-loading {
+    transition: none;
+  }
+}
+
 /* ----- bot category tags, before a bot's user agent in the tables -----
    neutral by default; only security scanners (amber) and malicious tools (red) are coloured, so
    the colour itself flags the ones worth a look */
@@ -595,10 +651,11 @@
   flex: none;
   display: block;
 }
-/* the tags are clickable (they set the bot type filter): instead of the underline the other
+/* the tags are values (they open the value menu): instead of the underline the other
    clickable values get, a ring in the tag's own colour on hover and keyboard focus */
-.bottle-bot-tag.bottle-popup-filter:hover,
-.bottle-bot-tag.bottle-popup-filter:focus-visible {
+.bottle-bot-tag.bottle-value:hover,
+.bottle-bot-tag.bottle-value:focus-visible,
+.bottle-bot-tag.bottle-value[aria-expanded="true"] {
   outline: none;
   box-shadow: 0 0 0 1.5px currentColor;
 }
@@ -780,25 +837,33 @@
 /* Requests tab column widths. The list tables use a fixed layout, which otherwise gives every
    column the same width: too much for the short ones (time, bot, action, PoW) and too little for
    the user agent, path and the Exclude / Session / Request checks. The short columns get set
-   widths; the rest share what's left */
+   widths; the rest share what's left.
+   On the Requests tab the set widths are shares of the table. As ems they added up to about
+   1,100px, so in a table narrower than that (a 1280px window) User Agent and Path were left a
+   letter wide, their headings stacked one letter per line. The shares add up to 62% (each
+   column's padding comes on top), so those two always keep roughly a quarter of the table. (min(8.5em, 10%) would be neater, but a fixed-layout table ignores
+   a width that mixes lengths and percentages.) */
 .bottlelist > thead > tr > th#req_ip {
   width: 17ch;
 }
-/* the checks: wide enough for their longest name ("Infrastructure:") on one line */
+/* the checks: their longest name ("Infrastructure:") fits on one line from about a 1500px window */
 #requests .bottlelist > thead > tr > th#exclude,
 #requests .bottlelist > thead > tr > th#session,
 #requests .bottlelist > thead > tr > th#request {
-  width: 8.5em;
+  width: 9%;
 }
 #requests .bottlelist > thead > tr > th#time {
-  width: 6.5em;
+  width: 7%;
+}
+#requests .bottlelist > thead > tr > th#req_ip {
+  width: 9%;
 }
 /* the type icon and the bot's name share this column */
 #requests .bottlelist > thead > tr > th#bot {
-  width: 9em;
+  width: 7%;
 }
 #requests .bottlelist > thead > tr > th#action {
-  width: 7em;
+  width: 7%;
 }
 /* with 10 columns there's no room for the pill labels on this tab at any width: icon only (the
    category is in its tooltip) before the bot's name, as the other tables do below 1500px */
@@ -809,18 +874,22 @@
   display: none;
 }
 #requests .bottlelist > thead > tr > th#pow {
-  width: 6em;
+  width: 5%;
 }
 #requests .bottlelist td.column-ua,
 #requests .bottlelist td.column-path {
   overflow-wrap: anywhere;
 }
 
-/* Exclude / Session / Request / PoW checks: one line each; a line too long for the column wraps
-   with a hanging indent, so each check still reads as one item */
+/* Exclude / Session / Request / PoW checks: one per line. A check too long for the column wraps
+   flush left, level with the others; the small gap between checks keeps a wrapped one reading as
+   one item */
+.bottle-check-lines {
+  display: flex;
+  flex-direction: column;
+  row-gap: 3px;
+}
 .bottle-check-line {
-  padding-left: 1em;
-  text-indent: -1em;
   /* wrap between words only: core lets table text break mid-word ("Authenticate|d") */
   overflow-wrap: normal;
 }
@@ -1335,6 +1404,49 @@
   font-size: inherit;
   font-weight: 600;
 }
+/* time range buttons under the popup title: a row of small toggles, the chosen one filled */
+#bottle-filter-dialog .bottle-dialog__ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 10px;
+}
+#bottle-filter-dialog .bottle-dialog__range {
+  padding: 3px 10px;
+  border: 1px solid #c3c4c7;
+  border-radius: 999px;
+  background: #fff;
+  color: #2c3338;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+#bottle-filter-dialog .bottle-dialog__range:hover {
+  border-color: #2271b1;
+  color: #2271b1;
+}
+#bottle-filter-dialog .bottle-dialog__range[aria-pressed="true"] {
+  border-color: #2271b1;
+  background: #2271b1;
+  color: #fff;
+}
+#bottle-filter-dialog .bottle-dialog__range:focus-visible {
+  outline: 2px solid #2271b1;
+  outline-offset: 2px;
+}
+/* "View in log": a plain link after the range buttons */
+#bottle-filter-dialog .bottle-dialog__log {
+  margin-left: 6px;
+  align-self: center;
+  font-size: 13px;
+}
+#bottle-filter-dialog .bottle-dialog__more {
+  margin: 12px 0 4px;
+  text-align: center;
+}
+#bottle-filter-dialog .bottle-dialog__more[hidden] {
+  display: none;
+}
 #bottle-filter-dialog .bottle-dialog__meta {
   margin: 2px 0 0;
   font-size: 13px;
@@ -1467,8 +1579,39 @@
     max-height: calc(100dvh - 24px);
     border-radius: 10px;
   }
+  /* the header as a grid: Back (when shown) and the close button beside the titles, and the time
+     range buttons on their own row across the full width, so Back doesn't push them onto a
+     second line. display: contents lets the titles' children take part in the grid */
   #bottle-filter-dialog .bottle-dialog__header {
     padding: 12px 14px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0;
+    align-items: start;
+  }
+  #bottle-filter-dialog .bottle-dialog__titles {
+    display: contents;
+  }
+  #bottle-filter-dialog .bottle-dialog__back {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    margin-right: 10px;
+  }
+  #bottle-filter-dialog .bottle-dialog__close {
+    grid-column: 3;
+    grid-row: 1 / span 3;
+    margin-left: 10px;
+  }
+  #bottle-filter-dialog .bottle-dialog__titles > * {
+    grid-column: 2;
+    justify-self: start;
+  }
+  #bottle-filter-dialog .bottle-dialog__titles > .bottle-dialog__title,
+  #bottle-filter-dialog .bottle-dialog__titles > .bottle-dialog__meta {
+    justify-self: stretch;
+  }
+  #bottle-filter-dialog .bottle-dialog__titles > .bottle-dialog__ranges {
+    grid-column: 1 / -1;
   }
   #bottle-filter-dialog .bottle-dialog__table thead {
     /* visually hidden; the cards label each value instead */
@@ -1546,33 +1689,295 @@
   }
 }
 
-/* hover the modal filter links */
-/* a faint dotted underline marks these as clickable even without a mouse (touch screens never
-   hover), then a solid green underline on hover or keyboard focus. Colours aren't changed, so
-   reasons keep their own red/orange/blue; currentColor makes the underline match them */
-.bottle-filter-link,
-.bottle-popup-filter {
+/* values: every IP, path, user agent and reason in the tables and the popup opens the value
+   menu (bottle-ajax.js). A faint dotted underline marks them as clickable even without a mouse
+   (touch screens never hover), then a solid green underline on hover, keyboard focus, or while
+   its menu is open. Colours aren't changed, so reasons keep their own red/orange/blue;
+   currentColor makes the underline match them. Bot tags have their own ring instead */
+.bottle-value {
   cursor: pointer;
 }
-/* bot tags are pills with their own colours and hover ring (see .bottle-bot-tag) */
-.bottle-filter-link,
-.bottle-popup-filter:not(.bottle-bot-tag) {
+.bottle-value:not(.bottle-bot-tag) {
   border-radius: 2px;
   text-decoration: underline dotted;
   text-decoration-color: rgba(91, 101, 115, 0.55);
   text-underline-offset: 3px;
 }
-.bottle-filter-link:hover,
-.bottle-filter-link:focus-visible,
-.bottle-popup-filter:not(.bottle-bot-tag):hover,
-.bottle-popup-filter:not(.bottle-bot-tag):focus-visible {
+.bottle-value:not(.bottle-bot-tag):hover,
+.bottle-value:not(.bottle-bot-tag):focus-visible,
+.bottle-value:not(.bottle-bot-tag)[aria-expanded="true"] {
   color: #276d27;
   text-decoration: underline solid;
   text-decoration-color: currentColor;
   text-decoration-thickness: 2px;
 }
-.bottle-filter-link:focus-visible,
-.bottle-popup-filter:not(.bottle-bot-tag):focus-visible {
+.bottle-value:not(.bottle-bot-tag):focus-visible {
   outline: 2px solid #276d27;
   outline-offset: 2px;
+}
+/* a reason chip wraps the reason's own coloured label: underline that, not the chip's box */
+.bottle-value > span[style] {
+  text-decoration: inherit;
+}
+
+/* the value menu: a small list of actions under the value */
+.bottle-menu {
+  /* outside the popup the menu is added to <body>, outside the page's colour variables */
+  --bottle-ink: #101927;
+  --bottle-line: #dfe3e8;
+  --bottle-surface: #ffffff;
+  --bottle-ok-bg: #e8f4ee;
+  --bottle-radius: 8px;
+  position: fixed;
+  z-index: 100100; /* above the admin bar and the heatmap tooltip */
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 4px;
+  border: 1px solid var(--bottle-line);
+  border-radius: var(--bottle-radius);
+  background: var(--bottle-surface);
+  box-shadow: 0 8px 24px rgba(16, 25, 39, 0.16), 0 2px 6px rgba(16, 25, 39, 0.08);
+}
+.bottle-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--bottle-ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+.bottle-menu__icon {
+  flex: none;
+  color: var(--bottle-muted, #5b6573);
+}
+.bottle-menu__item:hover .bottle-menu__icon,
+.bottle-menu__item:focus-visible .bottle-menu__icon {
+  color: inherit;
+}
+.bottle-menu__item:hover,
+.bottle-menu__item:focus-visible {
+  outline: none;
+  background: var(--bottle-ok-bg);
+  color: #1d5a1d;
+}
+@media (pointer: coarse) {
+  .bottle-menu__item {
+    padding: 11px 12px; /* a comfortable tap target */
+  }
+}
+/* "Look up host name": the spinner takes the icon's place while it runs, and the result goes
+   in a line under the item */
+.bottle-menu__spinner {
+  flex: none;
+  margin: 0;
+  --size: 0.333px; /* 16px, the icon's size */
+}
+.bottle-menu__item[aria-busy="true"] {
+  cursor: progress;
+}
+.bottle-menu__status {
+  margin: 2px 4px 4px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: var(--bottle-ok-bg);
+  color: #1d5a1d;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.bottle-menu__status.is-error {
+  background: #fcf0e3;
+  color: #8a4b0f;
+}
+
+/* which data a panel or the popup shows: orange for throttles (only what Bottle throttled or
+   blocked), blue for informational traffic (every request, or every bot request) */
+.bottle-source {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0.02em;
+  vertical-align: 3px;
+  white-space: nowrap;
+}
+.bottle-source--throttle {
+  background: var(--bottle-warn-bg);
+  color: var(--bottle-warn);
+}
+.bottle-source--traffic,
+.bottle-source--bots {
+  background: var(--bottle-info-bg);
+  color: var(--bottle-info);
+}
+/* in the popup it sits on its own line above the title */
+#bottle-filter-dialog .bottle-source {
+  margin: 0 0 4px;
+  vertical-align: baseline;
+}
+#bottle-filter-dialog .bottle-source:empty {
+  display: none;
+}
+#bottle-filter-dialog .bottle-dialog__titles {
+  flex: 1 1 auto;
+}
+#bottle-filter-dialog .bottle-dialog__back {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--bottle-line);
+  border-radius: 6px;
+  background: var(--bottle-surface);
+  color: var(--bottle-ink-2);
+  cursor: pointer;
+}
+#bottle-filter-dialog .bottle-dialog__back[hidden] {
+  display: none;
+}
+#bottle-filter-dialog .bottle-dialog__back:hover {
+  background: var(--bottle-surface-2);
+  color: var(--bottle-ink);
+}
+#bottle-filter-dialog .bottle-dialog__back:focus-visible {
+  outline: 2px solid #276d27;
+  outline-offset: 2px;
+}
+
+/* 404 settings: lists with one entry per line */
+.bottle-linelist {
+    width: 100%;
+    max-width: 28em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.5;
+}
+.bottle-linelist__help {
+    margin: 4px 0 0;
+    max-width: 36em;
+    font-size: 12px;
+    color: #555;
+}
+/* help under a text or number field: a readable measure, about as wide as the box's description */
+.bottle-field__help {
+    max-width: 60ch;
+    line-height: 1.5;
+}
+.bottle-linelist__help--notice {
+    color: #8a4b00;
+}
+.bottle-linelist--flash {
+    animation: bottle-linelist-flash 1.6s ease-out;
+}
+@keyframes bottle-linelist-flash {
+    0%, 30% { box-shadow: 0 0 0 3px rgba(255, 140, 0, .55); }
+    100%    { box-shadow: 0 0 0 0 rgba(255, 140, 0, 0); }
+}
+
+/* 404 settings: a list's recommended entries, then the site's own */
+.bottle-defaults__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+.bottle-defaults__use {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.bottle-defaults__notes {
+    font-size: 12px;
+    color: #555;
+}
+.bottle-defaults__entries {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 44em;
+    margin-top: 8px;
+}
+.bottle-defaults__entries[hidden] {
+    display: none;
+}
+.bottle-defaults__entry {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border: 1px solid #dcdcde;
+    border-radius: 4px;
+    background: #fff;
+}
+.bottle-defaults__entry input[type="checkbox"] {
+    margin: 0;
+}
+.bottle-defaults__entry code {
+    padding: 0;
+    background: none;
+    font-size: 12px;
+}
+.bottle-defaults__entry:has(input:not(:checked)) {
+    background: #f0f0f1;
+}
+.bottle-defaults__entry:has(input:not(:checked)) code {
+    color: #787c82;
+    text-decoration: line-through;
+}
+.bottle-defaults__new {
+    padding: 0 5px;
+    border-radius: 3px;
+    background: #e5f0fa;
+    color: #0a4b78;
+    font-size: 11px;
+}
+/* turned off as a whole: the entries are kept but don't apply */
+.bottle-defaults:has(.bottle-defaults__use input:not(:checked)) .bottle-defaults__entries {
+    opacity: .5;
+}
+.bottle-defaults__own {
+    display: block;
+    margin: 12px 0 4px;
+    font-size: 12px;
+    color: #555;
+}
+
+/* Log tab: why a 404 refusal happened, under its path */
+.bottle-404-why {
+    margin-top: 4px;
+    font-size: 12px;
+    color: #555;
+}
+.bottle-404-why ul {
+    margin: 2px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.bottle-404-why li {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.bottle-404-why code {
+    font-size: 12px;
+    padding: 0 3px;
+}
+/* the Log tab's note when a busy day or hour wasn't searched all the way back */
+.bottle-list__partial {
+  margin-right: 8px;
+  color: #996800;
+  font-style: italic;
 }

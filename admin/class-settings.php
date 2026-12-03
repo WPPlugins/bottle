@@ -9,6 +9,33 @@ if (file_exists(BottleUtils::get_settings_path() . '/bottle_settings.php')) {
 
 class BottleSettings {
 
+    // settings that no longer exist, removed from the saved options on upgrade. The settings file
+    // is rewritten from the current settings right after, so their constants go with them
+    const RETIRED_OPTIONS = [
+        'notfound_uri_list', // the 404 "URLs for matching" list, before 0.5.1. Decided to replace this with an ignore list due to the sheer volume of 404 scans from bots.
+    ];
+
+    public static function remove_retired_options() {
+        $options = get_option( 'bottle-settings' );
+        if ( ! is_array( $options ) ) {
+            return;
+        }
+        $remaining = array_diff_key( $options, array_flip( self::RETIRED_OPTIONS ) );
+        if ( count( $remaining ) !== count( $options ) ) {
+            update_option( 'bottle-settings', $remaining );
+        }
+    }
+
+    // help for "Page matching cap", which counts with the persistent object cache: without
+    // one there's no shared, atomic counter, so the setting has no effect
+    private static function concurrent_limit_help() : string {
+        $help = __( 'The most matching pages that can run at the same time, from any IP, once they are past the throttle or proof-of-work. Past it, a request gets a short "busy" page (503) instead, so a wave of requests can\'t take every PHP worker. Set it well below the number of requests your server can handle at once (such as PHP-FPM\'s pm.max_children, or Apache\'s MaxRequestWorkers when PHP runs inside Apache). 0 turns it off.', 'bottle' );
+        if ( function_exists( 'wp_using_ext_object_cache' ) and ! wp_using_ext_object_cache() ) {
+            $help .= ' ' . __( 'Needs a persistent object cache (such as Redis or Memcached), which this site doesn\'t have, so it has no effect here.', 'bottle' );
+        }
+        return $help;
+    }
+
     public $settings; // stores the array of Bottle's settings
     private $loaded_options; // stores the loaded options pulled from wordpress get_option() function via $this->load_settings()
     
@@ -16,7 +43,7 @@ class BottleSettings {
 
         $this->settings = [
             'session_ips' => [
-                'name'                                          => esc_html__('Session IP Throttle', 'bottle'),
+                'name'                                          => esc_html__('Sessions per IP Throttle', 'bottle'),
                 'description'                                   => esc_html__('Many bots don\'t handle cookies, so measuring session creation per IP can be an effective way to identify abusive IPs. This setting measures how many sessions are created per IP address. When too many sessions are created too quickly (within the measurement time window), it can indicate a bot. Note that legitimate NAT users can get mistakenly throttled.', 'bottle'),
                 'settings'                                      => [
                     'session_per_ip_enabled'                    => ['default' => 0, 'name' => esc_html__('Enabled', 'bottle'), 'type' => 'toggle', 'recommended' => true],
@@ -58,21 +85,32 @@ class BottleSettings {
                 'description'                                   => esc_html__('Measures a page request rate for a matching URL. This setting is effective when a particular section of a large website (identifable by URL structure) is being scraped by a bot network with rotating IPs. All requests to matching URLs are blocked for all users when this throttle is in effect. We recommend using the Proof-of-Work setting to allow legitimate users to pass. If a site is being heavily scraped, it is possible to force the PoW for all matching requests.', 'bottle'),
                 'settings'                                      => [
                     'overall_matching_enabled'                  => ['default' => 0, 'name' => esc_html__('Enabled', 'bottle'), 'type' => 'toggle'],
-                    'overall_matching_urls'                     => ['default' => '', 'name' => esc_html__('Overall matching URLs (separated by |)', 'bottle'), 'type' => 'pipestring'],
+                    'overall_matching_urls'                     => ['default' => '', 'name' => esc_html__('Overall matching URLs (one per line)', 'bottle'), 'type' => 'patternlist', 'help' => esc_html__('/path matches the start, * matches anything, other text matches anywhere.', 'bottle')],
                     'overall_matching_requests_count'           => ['default' => 50, 'name' => esc_html__('Matching requests count', 'bottle'), 'type' => 'number'],
                     'overall_matching_measurement_time_seconds' => ['default' => 120, 'name' => esc_html__('Measurement time (seconds)', 'bottle'), 'type' => 'number'],
                     'overall_force_pow'                         => ['default' => 0, 'name' => esc_html__('Force PoW for all matching requests (overrides count and measurement time)', 'bottle'), 'type' => 'toggle'],
+                    'overall_concurrent_limit'                  => ['default' => 0, 'name' => esc_html__('Page matching cap', 'bottle'), 'type' => 'number', 'help' => self::concurrent_limit_help()],
                 ]
             ],
             '404s' => [
                 'name'                                          => esc_html__('404s', 'bottle'),
-                'description'                                   => esc_html__('404s of static files can be time-consuming for WordPress to process. This setting blocks IPs of clients that make too many requests for non-existent static resources, throttles IPs of clients that make too many 404 page requests, and throttles rotating IPs that make too many requests for the same URL. This can be restricted to matching URLs only if the "URLs for matching" setting is specified; otherwise, leave the setting blank for this to apply to all 404s.', 'bottle'),
+                'description'                                   => esc_html__('Stops scans for files that don\'t exist, such as backups and config files. Every 404 counts towards a limit per IP and a limit per URL, except those in the ignore list. An IP over its limit is refused at the start of each request, before the rest of WordPress loads, until the measurement time has passed. Instant-block paths refuse an IP on its first request for them. List entries go one per line: an entry starting with / matches the start of the path, one starting with . matches the end (a file type), * matches anything, and any other entry matches anywhere in the path.', 'bottle'),
                 'settings'                                      => [
                     'notfound_enabled'                          => ['default' => 0, 'name' => esc_html__('Enabled', 'bottle'), 'type' => 'toggle', 'recommended' => true],
                     'notfound_requests_per_ip_count'            => ['default' => 10, 'name' => esc_html__('404 requests per IP', 'bottle'), 'type' => 'number'],
-                    'notfound_requests_per_path_count'          => ['default' => 10, 'name' => esc_html__('404 requests per URL', 'bottle'), 'type' => 'number'],
+                    'notfound_requests_per_path_count'          => ['default' => 20, 'name' => esc_html__('404 requests per URL', 'bottle'), 'type' => 'number'],
                     'notfound_measurement_time_seconds'         => ['default' => 60, 'name' => esc_html__('Measurement time (seconds)', 'bottle'), 'type' => 'number'],
-                    'notfound_uri_list'                         => ['default' => '.gif|.jpg|.png|.css|.php|.html', 'name' => esc_html__('URLs for matching (separated by |)', 'bottle'), 'type' => 'pipestring'],
+                    // the ignore list is the recommended entries (BottleDefaults) the site uses, then its own.
+                    // 'internal' settings are saved by the list's field, not shown as fields of their own
+                    'notfound_ignore_list'                      => ['default' => '', 'name' => esc_html__('Ignore these 404s', 'bottle'), 'type' => 'defaultslist', 'defaults' => 'notfound_ignore'],
+                    'notfound_ignore_defaults'                  => ['default' => 1, 'type' => 'internal'],
+                    'notfound_ignore_off'                       => ['default' => '', 'type' => 'internal'],
+                    'notfound_ignore_seen'                      => ['default' => '', 'type' => 'internal', 'file' => false],
+                    'notfound_instant_enabled'                  => ['default' => 0, 'name' => esc_html__('Instant-block paths enabled', 'bottle'), 'type' => 'toggle', 'recommended' => true],
+                    'notfound_instant_list'                     => ['default' => '', 'name' => esc_html__('Instant-block paths', 'bottle'), 'type' => 'defaultslist', 'defaults' => 'notfound_instant'],
+                    'notfound_instant_defaults'                 => ['default' => 1, 'type' => 'internal'],
+                    'notfound_instant_off'                      => ['default' => '', 'type' => 'internal'],
+                    'notfound_instant_seen'                     => ['default' => '', 'type' => 'internal', 'file' => false],
                 ]
             ],
             'exclusion' => [
@@ -80,9 +118,9 @@ class BottleSettings {
                 'description'                                   => esc_html__('Exclusions to prevent false positives or other problems.', 'bottle'),
                 'settings'                                      => [
                     'exclude_matching_enabled'                  => ['default' => 0, 'name' => esc_html__('Enabled', 'bottle'), 'type' => 'toggle', 'recommended' => true],
-                    'exclude_matching_urls'                     => ['default' => 'wp-json', 'name' => esc_html__('Exclude URLs (begins with; separated by |)', 'bottle'), 'type' => 'pipestring'],
-                    'exclude_matching_urls_contains'            => ['default' => '', 'name' => esc_html__('Exclude URLs (contains; separated by |)', 'bottle'), 'type' => 'pipestring'],
-                    'exclude_matching_ips'                      => ['default' => '', 'name' => esc_html__('Exclude matching IP addresses (separated by |)', 'bottle'), 'type' => 'pipestring'],
+                    'exclude_matching_urls'                     => ['default' => 'wp-json', 'name' => esc_html__('Exclude URLs (begins with; one per line)', 'bottle'), 'type' => 'patternlist', 'help' => esc_html__('Matches the start of the path, for example wp-json. Regular expressions are allowed.', 'bottle')],
+                    'exclude_matching_urls_contains'            => ['default' => '', 'name' => esc_html__('Exclude URLs (contains; one per line)', 'bottle'), 'type' => 'patternlist', 'help' => esc_html__('Matches anywhere in the path. Regular expressions are allowed.', 'bottle')],
+                    'exclude_matching_ips'                      => ['default' => '', 'name' => esc_html__('Exclude matching IP addresses (one per line)', 'bottle'), 'type' => 'patternlist', 'help' => esc_html__('An IP address, or a range in CIDR notation, such as 192.168.0.0/24 or 2001:db8::/32.', 'bottle')],
                     'exclude_infrastructure'                    => ['default' => 0, 'name' => esc_html__('Exclude Infrastructure IPs (Stripe, Pingdom)', 'bottle'), 'type' => 'toggle', 'recommended' => true],
                 ]
             ],
@@ -121,6 +159,16 @@ class BottleSettings {
             }
         }
         return false;
+    }
+
+    // a setting's display name, or the key itself when it isn't a known setting
+    public function get_field_name( $key ) {
+        foreach( $this->settings as $group => $group_settings ) {
+            if ( isset( $group_settings['settings'][ $key ]['name'] ) ) {
+                return $group_settings['settings'][ $key ]['name'];
+            }
+        }
+        return $key;
     }
 
     // toggles flagged 'recommended' => true, enabled by the "Enable Recommended Defaults" button
@@ -185,6 +233,10 @@ class BottleSettings {
             $str = '<?php' . PHP_EOL;
             foreach ($this->settings as $group => $group_settings) {
                 foreach ($group_settings['settings'] as $setting => $setting_data) {
+                    // only used on the settings page
+                    if ( isset( $setting_data['file'] ) and ! $setting_data['file'] ) {
+                        continue;
+                    }
                     $upper = strtoupper($setting);
                     $value = 0;
                     if ( isset($options[$setting]) ) {
@@ -224,7 +276,6 @@ class BottleSettings {
              * so saving these to php is a workaround.
              */
             $language_strings = [
-                'BOTTLE_STR_ACCESS' =>       esc_html__("Access Website", 'bottle'),
                 'BOTTLE_STR_VERIFY' =>       esc_html__("Verify you are human", 'bottle'),
                 'BOTTLE_STR_STATUS' =>       esc_html__("Status", 'bottle'),
                 'BOTTLE_STR_PENDING' =>      esc_html__("Pending", 'bottle'),
@@ -234,6 +285,8 @@ class BottleSettings {
                 'BOTTLE_STR_ERROR' =>        esc_html__("An error occurred", 'bottle'),
                 'BOTTLE_STR_COOKIES' =>      esc_html__("Cookies are required. Please enable cookies and reload this page, or wait a little while and try again.", 'bottle'),
                 'BOTTLE_STR_THROTTLED' =>    esc_html__("Throttled, please try again in a few minutes", 'bottle'), // for the 429 message
+                'BOTTLE_STR_BUSY' =>         esc_html__("This page is busy right now", 'bottle'), // for the 503 page (Page matching cap)
+                'BOTTLE_STR_BUSY_RETRY' =>   esc_html__("Try again in a moment. It reloads by itself in 30 seconds.", 'bottle'),
             ];
             
             foreach ( $language_strings as $lang_key => $lang_text ) {

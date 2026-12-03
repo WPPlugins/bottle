@@ -162,11 +162,13 @@ class BottleBot {
         'googleproducer'                => ['google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
         'google-site-verification'      => ['google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
         'google-speakr'                 => ['google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
+        'googleassociationservice'      => ['google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
 
         // google catchall
         'google-'                       => ['google-common', 'google-special', 'google-user-triggered', 'google-user-triggered-google', 'google-user-triggered-agents'],
         
         'facebookexternal'              => ['meta'],
+        'facebookcatalog'               => ['meta'],
         'meta-external'                 => ['meta'],
         'meta-webindexer'               => ['meta'],
 
@@ -223,12 +225,15 @@ class BottleBot {
             'xai-searchbot'                 => 'SpaceX xAI Grok SearchBot',
             'anthropic-ai'                  => 'Anthropic AI',                          // older Anthropic crawler token
             'claude-web'                    => 'Claude Web',                            // older Anthropic crawler token
+            'claude-agent'                  => 'Claude Agent',
             'cohere-ai'                     => 'Cohere AI',
             'mistralai-user'                => 'Mistral AI User',
             'firecrawl'                     => 'Firecrawl',                             // https://www.firecrawl.dev
             'img2dataset'                   => 'img2dataset',                           // https://github.com/rom1504/img2dataset
             'omgili'                        => 'Webz.io Omgili',                        // https://webz.io/bot.html
             'webzio-extended'               => 'Webz.io Extended',
+            'hunyuan'                       => 'Tencent Hunyuan',                       // https://hunyuan.tencent.com/
+            'universalmcp'                  => 'UniversalMCP',                          // API discovery for MCP servers, https://universalmcp.app
         ],
         'search' => [
             // search engines and their other crawlers. 'google-' (any other Google fetcher) stays last here
@@ -251,6 +256,7 @@ class BottleBot {
             'googleproducer'                => 'Google Publisher Center',
             'google-site-verification'      => 'Google Site Verification',
             'google-speakr'                 => 'Google Read Aloud',
+            'googleassociationservice'      => 'Google Association Service',            // app-link association files
             'google-'                       => 'Google Other',
             'linkupbot'                     => 'LinkUpBot',                             // https://www.linkup.com/linkup-bot
             'msnbot'                        => 'MSN',
@@ -265,9 +271,13 @@ class BottleBot {
         ],
         'preview' => [
             // link previews: chat apps and social networks fetching a page to show a card
-            'facebot twitterbot'            => 'Apple iMessenger',                      // https://medium.com/design-bootcamp/apples-imessage-preview-feature-camouflages-as-facebook-and-twitter-crawl-bots-df4f87ffc645
+            // iMessage previews send "facebookexternalhit/1.1 Facebot Twitterbot/1.0". The key starts where
+            // facebookexternal does and comes before it, so the regex picks it there; a shorter key
+            // starting at "facebot" loses to facebookexternal and gets checked against Meta's IPs.
+            'facebookexternalhit/1.1 facebot twitterbot' => 'Apple iMessenger',        // https://medium.com/design-bootcamp/apples-imessage-preview-feature-camouflages-as-facebook-and-twitter-crawl-bots-df4f87ffc645
             'bitlybot'                      => 'bitly Bot',
             'facebookexternal'              => 'Facebook External',
+            'facebookcatalog'               => 'Facebook Catalog',                      // Meta's product-catalog fetcher
             'googlemessages'                => 'Google Messages',
             'pinterestbot'                  => 'Pinterestbot',
             'slackbot'                      => 'SlackBot',
@@ -281,6 +291,7 @@ class BottleBot {
             'cardyb'                        => 'Bluesky Cardyb',
             'vkshare'                       => 'VK Share',
             'snap url preview'              => 'Snapchat URL Preview',
+            'yahoomailproxy'                => 'Yahoo Mail Proxy',                      // https://help.yahoo.com/kb/yahoo-mail-proxy-SLN28749.html
         ],
         'seo' => [
             // SEO, backlink, marketing and business-data crawlers
@@ -305,6 +316,7 @@ class BottleBot {
             'oncrawl'                       => 'OnCrawl',
             'deepcrawl'                     => 'Lumar (DeepCrawl)',
             'contentking'                   => 'ContentKing',
+            'dataprovider'                  => 'Dataprovider.com',                      // https://www.dataprovider.com
         ],
         'security' => [
             // internet-wide scanners and security research
@@ -337,7 +349,16 @@ class BottleBot {
             'gobuster'                      => '',                                      // https://github.com/OJ/gobuster
             'dirbuster'                     => '',
             'acunetix'                      => '',
+            'bxss.me'                       => '',                                      // Acunetix's callback domain, in its injection payloads
             'netsparker'                    => '',
+            // wp2shell: WordPress core RCE chain (CVE-2026-63030 + CVE-2026-60137). "wp2shell" also
+            // matches the variants seen in the wild: rezwp2shell, wp2shell-scan, wp2shell-uploader,
+            // ReconX-WP2Shell. https://github.com/0xsha/wp2shell
+            'wp2shell'                      => '',
+            'cve-2026-63030'                => '',
+            // a harvesting toolkit: harvest-phpinfo (exposed phpinfo pages), harvest-xmlrpc-multicall
+            // (xmlrpc.php system.multicall, many logins per request). Other harvesters are generic
+            'harvest-'                      => '',
         ],
         'tool' => [
             // http libraries, command-line tools and headless browsers: real browsers never send these.
@@ -351,6 +372,7 @@ class BottleBot {
             'websiphon'                     => 'WebSiphon',                             // https://github.com/ArmandIsCoding/WebSiphon
             'headlesschrome'                => 'Headless Chrome',
             'phantomjs'                     => 'PhantomJS',
+            'lightpanda'                    => 'Lightpanda',                            // https://lightpanda.io (headless browser for agents)
             'scrapy'                        => 'Scrapy',                                // https://scrapy.org
             'libwww-perl'                   => 'libwww-perl',
             'okhttp'                        => 'OkHttp',
@@ -364,6 +386,7 @@ class BottleBot {
         'service' => [
             // infrastructure and services the site uses (wordpress is the site's own background requests)
             'ottokit'                       => 'Otto Kit',
+            'photon'                        => 'Jetpack Photon',                        // WordPress.com image CDN (Photon/1.0)
             'pingdom'                       => 'Pingdom',
             'sentryuptimebot'               => 'Sentry Uptime',                         // https://sentry.io/api/0/uptime-ips/
             'stripe'                        => 'Stripe',
@@ -375,6 +398,8 @@ class BottleBot {
             'archive.org'                   => 'Archive.org Bot',
             'netapi'                        => 'NetAPI Bot',                            // https://netapi.com/bot.html
             'sleepbot'                      => 'Sleep Bot',
+            'tineye'                        => 'TinEye',                                // https://www.tineye.com/crawler
+            'turnitin'                      => 'Turnitin',
             'visionheight'                  => 'Vision Height',
             'nark'                          => 'NarkBot',
         ],
@@ -390,6 +415,10 @@ class BottleBot {
             'scrape'                        => '',
             'scan'                          => '',
             'research'                      => '',
+            'heritrix'                      => '',                                      // the Internet Archive's crawler engine, run by many others
+            'panscient'                     => '',
+            'prospector'                    => '',
+            'harvest'                       => '',                                      // PlaceHarvester, MCPHarvest, domain-harvester and the like
         ],
     ];
 

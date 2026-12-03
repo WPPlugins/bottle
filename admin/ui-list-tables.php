@@ -98,12 +98,12 @@ abstract class Bottle_List extends WP_List_Table {
             <label for="<?php echo esc_attr($id) ?>" class="screen-reader-text"><?php echo esc_html($label) ?></label>
             <input type="search" id="<?php echo esc_attr($id) ?>" class="bottle-filters__text bottle-filters__text--<?php echo esc_attr($key) ?>" data-filter="<?php echo esc_attr($key) ?>" placeholder="<?php echo esc_attr($placeholder) ?>" autocomplete="off" spellcheck="false" />
             <?php } ?>
-            <?php // the Log tab can also show one day, or one hour of it (site timezone); a click on
-                  // the throttle chart sets these two. The other tabs are summaries with no time.
-            if ( 'log' === $tab ) { ?>
-            <label for="bottle-log-filter-date" class="screen-reader-text"><?php esc_html_e('Filter by date', 'bottle') ?></label>
+            <?php // every tab can show one day, or one hour of it (site timezone); a click on the
+                  // throttle chart sets these two on the Log tab
+            ?>
+            <label for="bottle-<?php echo esc_attr($tab) ?>-filter-date" class="screen-reader-text"><?php esc_html_e('Filter by date', 'bottle') ?></label>
             <?php // a list rather than a calendar field: it offers only the days that have a log file ?>
-            <select id="bottle-log-filter-date" class="bottle-filters__date" data-filter="date">
+            <select id="bottle-<?php echo esc_attr($tab) ?>-filter-date" class="bottle-filters__date" data-filter="date">
                 <option value=""><?php esc_html_e('Any day', 'bottle') ?></option>
                 <?php foreach ( BottleAdminUtils::get_log_days() as $day ) {
                     // noon keeps the label on the same day in any timezone
@@ -111,8 +111,8 @@ abstract class Bottle_List extends WP_List_Table {
                 <option value="<?php echo esc_attr($day) ?>"><?php echo esc_html($day_label) ?></option>
                 <?php } ?>
             </select>
-            <label for="bottle-log-filter-hour" class="screen-reader-text"><?php esc_html_e('Filter by hour', 'bottle') ?></label>
-            <select id="bottle-log-filter-hour" class="bottle-filters__hour" data-filter="hour">
+            <label for="bottle-<?php echo esc_attr($tab) ?>-filter-hour" class="screen-reader-text"><?php esc_html_e('Filter by hour', 'bottle') ?></label>
+            <select id="bottle-<?php echo esc_attr($tab) ?>-filter-hour" class="bottle-filters__hour" data-filter="hour">
                 <option value=""><?php esc_html_e('Any hour', 'bottle') ?></option>
                 <?php for ( $h = 0; $h < 24; $h++ ) {
                     // labelled in the site's own time format, e.g. "2:00 pm" or "14:00"
@@ -120,7 +120,6 @@ abstract class Bottle_List extends WP_List_Table {
                 <option value="<?php echo esc_attr($h) ?>"><?php echo esc_html($hour_label) ?></option>
                 <?php } ?>
             </select>
-            <?php } ?>
             <?php foreach ( $selects as $key => [ $label, $options ] ) {
                 $id = 'bottle-' . $tab . '-filter-' . $key; ?>
             <label for="<?php echo esc_attr($id) ?>" class="screen-reader-text"><?php echo esc_html($label) ?></label>
@@ -138,6 +137,66 @@ abstract class Bottle_List extends WP_List_Table {
         <?php
     }
 
+
+    /**
+     * The throttle log lines a filtered tab starts from. With a day (or an hour of it) chosen: its
+     * entries that match the filters, newest first, found the way the popup finds them (see
+     * BottleAdminUtils::search_log), so a busy hour can't push a match out. At most 20,000, read
+     * for up to about 4 seconds; when either cuts the search short, $partial says how far back it
+     * got. Otherwise the newest 1000 entries of the last 7 days, which the caller then filters.
+     */
+    protected static function read_throttle_log_lines() : array {
+        self::$partial = '';
+        $filters = self::get_filters();
+        if ( $filters['date'] !== '' ) {
+            $search = BottleAdminUtils::read_log_lines_for_time( $filters['date'], $filters['hour'] === '' ? null : (int) $filters['hour'], self::line_matcher( $filters ) );
+            if ( ! $search['complete'] and $search['reached'] !== '' ) {
+                self::$partial = $search['reached'];
+            }
+            return $search['lines'];
+        }
+        // (array): it returns false when there's nothing to read
+        return (array) BottleAdminUtils::read_n_lines_from_files( BottleUtils::get_log_files_path_for_last_n_days(7), 1000 );
+    }
+
+    /**
+     * When the last read_throttle_log_lines() stopped before the start of the chosen day or hour,
+     * the oldest log time it reached ('Y-m-d H:i:s', log timezone); otherwise ''.
+     */
+    protected static $partial = '';
+
+    /**
+     * A search_log() matcher for the active filters, or null when none is set (every line). Each
+     * text filter must appear somewhere in the raw line, so lines without it are passed over
+     * before they're parsed; most lines in a busy hour are, which keeps a full hour's read quick.
+     */
+    protected static function line_matcher( array $filters ) {
+        $entry_filters = $filters;
+        unset( $entry_filters['date'], $entry_filters['hour'] );
+        if ( ! array_filter( $entry_filters, 'strlen' ) ) {
+            return null;
+        }
+        return function( $line ) use ( $filters ) {
+            foreach ( [ 'ip', 'ua', 'path' ] as $key ) {
+                if ( $filters[ $key ] !== '' and stripos( $line, $filters[ $key ] ) === false ) {
+                    return false;
+                }
+            }
+            if ( $filters['action'] !== '' and strpos( $line, '|' . $filters['action'] . '|' ) === false ) {
+                return false;
+            }
+            $e = BottleAdminUtils::parse_log_entry( $line, BottleAdminUtils::LOG_ENTRY_THROTTLE );
+            return $e and self::filter_entries( [ $e ], $filters );
+        };
+    }
+
+    // the throttle log entries for the chosen time, parsed, that match the active filters
+    protected static function read_throttle_log_entries() : array {
+        return self::filter_entries(
+            BottleAdminUtils::parse_log_entries( self::read_throttle_log_lines(), BottleAdminUtils::LOG_ENTRY_THROTTLE ),
+            self::get_filters()
+        );
+    }
 
     /**
      * Filter values for the Log, UAs, Paths and IPs tabs, sent with their ajax refresh as filter_ip, filter_ua, etc.
@@ -167,7 +226,7 @@ abstract class Bottle_List extends WP_List_Table {
         if ( ! in_array( $filters['category'], BottleBot::bot_category_keys(), true ) ) {
             $filters['category'] = '';
         }
-        // Log tab only: a day (Y-m-d) and optionally an hour of it (0-23), in the site timezone.
+        // A day (Y-m-d) and optionally an hour of it (0-23), in the site timezone.
         // An hour means nothing without a day. '0' is a real hour, so these are kept as strings
         // and tested against '' rather than for truthiness.
         $filters['date'] = '';
@@ -209,7 +268,7 @@ abstract class Bottle_List extends WP_List_Table {
         $options = [ '' => __('All actions', 'bottle') ];
         foreach ( [
             BOTTLE_REASON_HTTP_404s, BOTTLE_REASON_HTTP_RATE, BOTTLE_REASON_HTTP_BOT_RATE,
-            BOTTLE_REASON_SESSION_IPS, BOTTLE_REASON_SESSION_RATE, BOTTLE_REASON_OVERALL, BOTTLE_REASON_POW_SOLVED,
+            BOTTLE_REASON_SESSION_IPS, BOTTLE_REASON_SESSION_RATE, BOTTLE_REASON_OVERALL, BOTTLE_REASON_BUSY, BOTTLE_REASON_POW_SOLVED,
         ] as $reason ) {
             $options[ $reason ] = wp_strip_all_tags( BottleAdminUtils::format_for_reason( $reason ) );
         }
@@ -217,26 +276,34 @@ abstract class Bottle_List extends WP_List_Table {
     }
 
     /**
-     * Keep raw log lines matching every active filter. Text filters (ip, ua, path) are
-     * case-insensitive "contains" matches; bot and action are exact choices.
-     * Log line fields: time|ip|action|path|ua|bot|verified (older 4-field lines have no ua/bot).
+     * Keep the raw throttle log lines matching every active filter (see filter_entries()).
+     * Their array keys are kept.
      */
     public static function filter_lines( array $lines, array $filters ) : array {
-        // date and hour are not line filters: they choose which lines are read in the first place
+        return array_intersect_key( $lines, self::filter_entries(
+            BottleAdminUtils::parse_log_entries( $lines, BottleAdminUtils::LOG_ENTRY_THROTTLE ),
+            $filters
+        ) );
+    }
+
+    /**
+     * Keep the parsed throttle log entries matching every active filter. Text filters (ip, ua,
+     * path) are case-insensitive "contains" matches; bot and action are exact choices.
+     */
+    public static function filter_entries( array $entries, array $filters ) : array {
+        // date and hour are not entry filters: they choose which lines are read in the first place
         unset( $filters['date'], $filters['hour'] );
         if ( ! array_filter( $filters ) ) {
-            return $lines;
+            return $entries;
         }
-        // array_filter() keeps the lines whose callback returns true (and keeps their array keys)
-        return array_filter( $lines, function( $line ) use ( $filters ) {
-            $f = explode( '|', (string) $line );
-            // `?? ''`: older, shorter log lines are missing the trailing fields
-            $ip     = $f[1] ?? '';
-            $action = $f[2] ?? '';
-            $path   = $f[3] ?? '';
-            $ua     = $f[4] ?? '';
-            $is_bot = ( ( $f[5] ?? '' ) === 'bot' );
-            $verified = ( ( $f[6] ?? '' ) === 'verified' );
+        // array_filter() keeps the entries whose callback returns true (and keeps their array keys)
+        return array_filter( $entries, function( $e ) use ( $filters ) {
+            $ip     = $e['ip'];
+            $action = $e['reason'];
+            $path   = $e['path'];
+            $ua     = $e['ua'];
+            $is_bot = $e['is_bot'];
+            $verified = ( $e['verified'] === 'verified' );
 
             // stripos() is a case-insensitive "contains". It returns the match position, and a
             // match at the very start is position 0, so test for `=== false`, never for falsy.
@@ -294,6 +361,27 @@ abstract class Bottle_List extends WP_List_Table {
     function display() {
         wp_nonce_field( 'bottle-nonce', 'bottle-nonce' );
         parent::display();
+    }
+
+    /**
+     * Core's pagination, with a note beside the item count when the day or hour wasn't searched
+     * all the way back (see read_throttle_log_lines). It goes here because the ajax refresh
+     * replaces the pagination along with the rows.
+     */
+    protected function pagination( $which ) {
+        ob_start();
+        parent::pagination( $which );
+        $html = ob_get_clean();
+        if ( self::$partial !== '' and 'top' === $which ) {
+            $reached = BottleAdminUtils::site_time( self::$partial );
+            $note = '<span class="bottle-list__partial">' . esc_html( sprintf(
+                /* translators: %s: the oldest time searched, e.g. "1:04 pm" */
+                __( 'Newest entries back to %s only. Add a filter to search further back.', 'bottle' ),
+                wp_date( get_option( 'time_format' ), $reached->getTimestamp() )
+            ) ) . '</span>';
+            $html = preg_replace( '/(<span class="displaying-num">.*?<\/span>)/s', '$1' . $note, $html, 1 );
+        }
+        echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core's pagination markup, and the note escaped above
     }
 
     function ajax_response() {
@@ -368,7 +456,7 @@ class Bottle_Requests_List extends Bottle_List {
         $data = BottleAdminUtils::tail( BottleUtils::get_request_tracking_log_file_path(), BOTTLE_LIST_PAGE_SIZE );
         if ($data) {
             arsort($data);
-            $items = BottleAdminUtils::format_for_table( $data );
+            $items = BottleAdminUtils::format_for_table( $data, BottleAdminUtils::LOG_ENTRY_REQUEST );
             return $items;
         } else {
             return [];
@@ -393,20 +481,13 @@ class Bottle_Throttle_List extends Bottle_List {
     }
 
     function get_data() : array {
-        $filters = self::get_filters();
-        if ( $filters['date'] !== '' ) {
-            // a day or an hour was chosen: read every entry in it, located by the hourly byte
-            // positions kept in the log summaries rather than by reading the log from the top
-            $data = BottleAdminUtils::read_log_lines_for_time( $filters['date'], $filters['hour'] === '' ? null : (int) $filters['hour'] );
-        } else {
-            $data = BottleAdminUtils::read_n_lines_from_files(BottleUtils::get_log_files_path_for_last_n_days(7), 1000);
-        }
+        $data = self::read_throttle_log_lines();
         if ($data) {
-            // filters apply to the 1000 lines just read, so they search the latest 1000 log
-            // entries, not the whole 7 days of log files
+            // without a day chosen, filters apply to the 1000 lines just read, so they search the
+            // latest 1000 log entries, not the whole 7 days of log files
             $data = self::filter_lines( $data, self::get_filters() );
             arsort($data);
-            $items = BottleAdminUtils::format_for_table( $data );
+            $items = BottleAdminUtils::format_for_table( $data, BottleAdminUtils::LOG_ENTRY_THROTTLE );
             return $items;
         } else {
             return [];
@@ -426,26 +507,9 @@ class Bottle_Paths_List extends Bottle_List {
     }
 
     function get_data() : array {
-        // filter the raw log lines before log_to_array() groups and counts them, so the counts only
-        // include matching entries. (array): filter_lines() requires an array.
-        $data = BottleAdminUtils::log_to_array( self::filter_lines(
-            (array) BottleAdminUtils::read_n_lines_from_files(BottleUtils::get_log_files_path_for_last_n_days(7), 1000),
-            self::get_filters()
-        ) );
-        $new = [];
-        for ( $i = 0; $i < sizeof($data); $i++ ) {
-            if (is_array($data[$i]) and 
-                (
-                    sizeof($data[$i]) == 7
-                    or
-                    sizeof($data[$i]) == 4 // todo remove in future
-                )
-            ) {
-                array_push( $new, $data[$i] );
-            }
-        }
-
-        $paths = array_column($new,3);
+        // filter the entries before they're grouped and counted, so the counts only include matches
+        $entries = self::read_throttle_log_entries();
+        $paths = array_column($entries,'path');
         $path_counts = array_count_values( $paths );
         arsort( $path_counts );
         $items = [];
@@ -471,26 +535,9 @@ class Bottle_IPs_List extends Bottle_List {
     }
 
     function get_data() : array {
-        // filter the raw log lines before log_to_array() groups and counts them, so the counts only
-        // include matching entries. (array): filter_lines() requires an array.
-        $data = BottleAdminUtils::log_to_array( self::filter_lines(
-            (array) BottleAdminUtils::read_n_lines_from_files(BottleUtils::get_log_files_path_for_last_n_days(7), 1000),
-            self::get_filters()
-        ) );
-        $new = [];
-        for ( $i = 0; $i < sizeof($data); $i++ ) {
-            if (is_array($data[$i]) and 
-                (
-                    sizeof($data[$i]) == 7
-                    or
-                    sizeof($data[$i]) == 4 // todo remove in future
-                )
-            ) {
-                array_push( $new, $data[$i] );
-            }
-        }
-
-        $ips = array_column($new,1);
+        // filter the entries before they're grouped and counted, so the counts only include matches
+        $entries = self::read_throttle_log_entries();
+        $ips = array_column($entries,'ip');
         $ip_counts = array_count_values( $ips );
         arsort( $ip_counts );
         $items = [];
@@ -517,41 +564,29 @@ class Bottle_UAs_List extends Bottle_List {
     }
 
     function get_data() : array {
-        // filter the raw log lines before log_to_array() groups and counts them, so the counts only
-        // include matching entries. (array): filter_lines() requires an array.
-        $data = BottleAdminUtils::log_to_array( self::filter_lines(
-            (array) BottleAdminUtils::read_n_lines_from_files(BottleUtils::get_log_files_path_for_last_n_days(7), 1000),
-            self::get_filters()
-        ) );
-        $new = [];
-        for ( $i = 0; $i < sizeof($data); $i++ ) {
-            if (is_array($data[$i]) and sizeof($data[$i]) == 7) {
-                // simple grouping technique to build a data key
-                // that we can later split based on the ::
-                $bot = $data[$i][5];
-                $verified = $data[$i][6];
-                $data[$i][4] = $data[$i][4] . "::{$bot}::{$verified}";
-                array_push( $new, $data[$i] );
+        // filter the entries before they're grouped and counted, so the counts only include matches
+        $entries = self::read_throttle_log_entries();
+        // grouped by user agent, bot and verification, which can differ for one user agent (a
+        // bot's IP verified or not). The oldest log layout has no user agent, and is left out.
+        $groups = [];
+        foreach ( $entries as $e ) {
+            if ( $e['legacy'] ) {
+                continue;
             }
+            $key = $e['ua'] . '|' . ( $e['is_bot'] ? 'bot' : '' ) . '|' . $e['verified'];
+            if ( ! isset( $groups[ $key ] ) ) {
+                $groups[ $key ] = [ 'count' => 0, 'ua' => $e['ua'], 'is_bot' => $e['is_bot'], 'verified' => $e['verified'] ];
+            }
+            $groups[ $key ]['count']++;
         }
-
-        $uas = array_column($new,4);
-        $ua_counts = array_count_values( $uas );
-        arsort( $ua_counts );
+        // most first; uasort() keeps equal counts in the order they were first seen
+        uasort( $groups, function( $a, $b ) { return $b['count'] <=> $a['count']; } );
         $items = [];
-        foreach ( $ua_counts as $ua => $count ) {
-            $bot = str_contains($ua, '::bot');
-            $verified = str_contains($ua, '::verified');
-            $unverified = str_contains($ua, '::unverified');
-            $pos = strpos($ua, '::');
-            if ($pos) {
-                $ua = substr($ua, 0, $pos);
-            }
-
+        foreach ( $groups as $g ) {
             $items[] = [
-                'count'     => $count,
-                'ua'        => BottleAdminUtils::filter_link( 'uas', 'ua', $ua, esc_html( $ua ) ),
-                'bot'       => $bot ? BottleAdminUtils::bot_cell( $ua, $verified ? 'verified' : ( $unverified ? 'unverified' : '' ) ) : '',
+                'count'     => $g['count'],
+                'ua'        => BottleAdminUtils::filter_link( 'uas', 'ua', $g['ua'], esc_html( $g['ua'] ), null, [ 'bot' => $g['is_bot'] ? '1' : '' ] ),
+                'bot'       => $g['is_bot'] ? BottleAdminUtils::bot_cell( $g['ua'], $g['verified'] ) : '',
             ];
         }
         return $items;

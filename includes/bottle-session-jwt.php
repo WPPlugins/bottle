@@ -84,7 +84,17 @@ class BottleSessionJWT {
                 }
             }
             $token = $this->create_jwt();
-            setcookie($this->prefix . '_token', $token, time() + 86400, "/"); // 86400 = 1 day
+            // HttpOnly: no script needs it (the proof-of-work page sets its own cookie). Secure on https
+            // sites only, or http sites would never get it back. SameSite=Lax, not Strict: a visitor
+            // arriving from a link on another site must keep their session, or each arrival would
+            // count as a new session for the Sessions per IP limit
+            setcookie( $this->prefix . '_token', $token, [
+                'expires'  => time() + DAY_IN_SECONDS,
+                'path'     => '/',
+                'secure'   => is_ssl(),
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ] );
             $this->dirty = false;
         } else {
             // if something started output before us, prevent improper output
